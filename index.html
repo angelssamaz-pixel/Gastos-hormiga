@@ -16,17 +16,20 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { background: var(--accent); color: #fff; padding: 16px; }
+  header { background: var(--accent); color: #fff; padding: 16px; display: flex; align-items: center; gap: 12px; }
+  header div { flex: 1; }
   header h1 { margin: 0; font-size: 1.3rem; }
   header p { margin: 4px 0 0; opacity: .85; font-size: .9rem; }
+  #syncBtn { background: rgba(255,255,255,.2); color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 10px; padding: 8px 10px; font-weight: 600; cursor: pointer; }
   main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  nav { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; }
-  nav button { flex: 1; padding: 10px 4px; font-size: .82rem; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  nav { display: flex; gap: 6px; margin-bottom: 16px; }
+  nav button { flex: 1; padding: 10px 4px; font-size: .82rem; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; position: relative; }
   nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .badge { position: absolute; top: -6px; right: -4px; background: var(--hormiga); color: #fff; border-radius: 10px; font-size: .7rem; padding: 1px 6px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
   .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
   label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
-  input, select { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  input, select, textarea { width: 100%; padding: 10px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font-family: inherit; }
   .row { display: flex; gap: 10px; } .row > * { flex: 1; min-width: 0; }
   .cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 4px; }
   .cats button { padding: 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; text-align: left; font-size: .9rem; }
@@ -50,39 +53,61 @@
   .desc div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .desc small { color: var(--muted); }
   .amt { font-weight: 700; white-space: nowrap; }
-  .del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; padding: 4px; }
+  .amt.in { color: #16a34a; }
+  .del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1.05rem; padding: 4px; }
   .empty { color: var(--muted); text-align: center; padding: 20px 0; }
   .alert { padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--hormiga) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--hormiga) 40%, var(--card)); font-size: .92rem; }
-  .hidden { display: none; }
+  .hidden { display: none !important; }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   td, th { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
   td.r, th.r { text-align: right; }
+  #pendientes { border-color: var(--hormiga); }
+  .pend { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .pend:last-child { border-bottom: 0; }
+  .pend .top { display: flex; gap: 10px; align-items: baseline; }
+  .pend .top .desc div { white-space: normal; font-weight: 600; }
+  .pend .ops { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pend .ops button { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-left: 4px solid var(--c, var(--muted)); border-radius: 8px; padding: 7px 9px; font-size: .85rem; cursor: pointer; }
+  .pend .recordar { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
+  .pend .recordar input { width: auto; }
+  .pend .recordar input[type=text] { flex: 1; padding: 4px 6px; font-size: .8rem; }
+  .nota { font-size: .8rem; color: var(--gusto); margin-top: 4px; }
+  .status { font-size: .85rem; margin-top: 8px; }
+  .reglas li .desc div { white-space: normal; }
+  .resumen-extra { font-size: .88rem; color: var(--muted); margin-top: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🐜 Gastos Hormiga</h1>
-  <p>Registra tus compras y descubre a dónde se va tu dinero.</p>
+  <div>
+    <h1>🐜 Gastos Hormiga</h1>
+    <p>Registra tus compras y descubre a dónde se va tu dinero.</p>
+  </div>
+  <button id="syncBtn" class="hidden" title="Traer movimientos del banco">🔄</button>
 </header>
 <main>
   <nav>
-    <button data-tab="agregar" class="active">➕ Agregar</button>
+    <button data-tab="agregar" class="active">➕ Inicio<span class="badge hidden" id="badge"></span></button>
     <button data-tab="resumen">📊 Resumen</button>
     <button data-tab="historial">📜 Historial</button>
     <button data-tab="ajustes">⚙️ Ajustes</button>
   </nav>
 
-  <!-- AGREGAR -->
+  <!-- INICIO -->
   <section id="tab-agregar">
+    <div class="card hidden" id="pendientes">
+      <h2>📥 Por clasificar</h2>
+      <div id="listaPendientes"></div>
+    </div>
     <form class="card" id="form">
-      <h2>Nuevo gasto</h2>
+      <h2>Agregar gasto a mano</h2>
       <label for="desc">¿En qué gastaste?</label>
-      <input id="desc" required placeholder="Ej. café, renta, supermercado…" autocomplete="off" list="sugerencias">
+      <input id="desc" required placeholder="Ej. café, arriendo, supermercado…" autocomplete="off" list="sugerencias">
       <datalist id="sugerencias"></datalist>
       <div class="row">
         <div>
           <label for="monto">Monto</label>
-          <input id="monto" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00">
+          <input id="monto" type="number" inputmode="numeric" step="1" min="1" required placeholder="0">
         </div>
         <div>
           <label for="fecha">Fecha</label>
@@ -103,12 +128,11 @@
   <!-- RESUMEN -->
   <section id="tab-resumen" class="hidden">
     <div class="card">
-      <div class="row" style="align-items:end">
-        <div><label for="mesResumen">Mes</label><input id="mesResumen" type="month"></div>
-      </div>
-      <h2 style="margin-top:16px">Total del mes: <span id="totalMes"></span></h2>
+      <label for="mesResumen">Mes</label><input id="mesResumen" type="month">
+      <h2 style="margin-top:16px">Gastos del mes: <span id="totalMes"></span></h2>
       <div class="bar" id="barra"></div>
       <div class="totals" id="totales"></div>
+      <div class="resumen-extra" id="resumenExtra"></div>
     </div>
     <div class="card" id="alertaHormiga"></div>
     <div class="card">
@@ -126,7 +150,7 @@
     <div class="card">
       <div class="row">
         <div><label for="mesHist">Mes</label><input id="mesHist" type="month"></div>
-        <div><label for="catHist">Tipo</label><select id="catHist"></select></div>
+        <div><label for="catHist">Mostrar</label><select id="catHist"></select></div>
       </div>
       <label for="buscar">Buscar</label>
       <input id="buscar" placeholder="Buscar por descripción…">
@@ -138,71 +162,105 @@
   <!-- AJUSTES -->
   <section id="tab-ajustes" class="hidden">
     <div class="card">
+      <h2>🏦 Conexión con tus bancos</h2>
+      <p class="hint">Pega aquí los datos de tu programa de Google (ver <b>docs/INSTALACION.md</b>).</p>
+      <label for="urlScript">Dirección (URL) del programa</label>
+      <input id="urlScript" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+      <label for="claveScript">Clave secreta</label>
+      <input id="claveScript" type="password" autocomplete="off">
+      <button class="btn" id="probar">Conectar y sincronizar</button>
+      <div class="status" id="estadoSync"></div>
+    </div>
+    <div class="card">
+      <h2>👤 Mis cuentas</h2>
+      <p class="hint">Las transferencias hacia estas cuentas o RUT son "entre mis cuentas" y no se cuentan como gasto. Las cuentas donde recibes transferencias se agregan solas.</p>
+      <label for="misCuentas">Números de cuenta (uno por línea)</label>
+      <textarea id="misCuentas" rows="3" placeholder="Ej. 12345678"></textarea>
+      <label for="miRut">Mi RUT</label>
+      <input id="miRut" placeholder="Ej. 11.111.111-1">
+    </div>
+    <div class="card">
+      <h2>📏 Reglas de clasificación</h2>
+      <p class="hint">Si la descripción contiene el texto, se clasifica sola. También se crean al clasificar con "Recordar".</p>
+      <ul class="list reglas" id="listaReglas"></ul>
+      <div class="row" style="margin-top:10px">
+        <input id="nuevaReglaTexto" placeholder="Ej. starbucks">
+        <select id="nuevaReglaCat"></select>
+      </div>
+      <button class="btn secondary" id="agregarRegla">Agregar regla</button>
+    </div>
+    <div class="card">
       <h2>Preferencias</h2>
       <label for="moneda">Símbolo de moneda</label>
       <input id="moneda" maxlength="4">
-      <label for="umbral">Un gasto es "hormiga" si cuesta menos de…</label>
-      <input id="umbral" type="number" min="0" step="1">
-      <div class="hint">Se usa para sugerirte automáticamente el tipo de gasto.</div>
+      <label for="umbral">Un gasto a mano es "hormiga" si cuesta menos de…</label>
+      <input id="umbral" type="number" min="0" step="100">
       <label for="presupuesto">Límite mensual para gastos hormiga (0 = sin límite)</label>
-      <input id="presupuesto" type="number" min="0" step="1">
+      <input id="presupuesto" type="number" min="0" step="1000">
     </div>
     <div class="card">
       <h2>Tus datos</h2>
-      <p class="hint">Los gastos se guardan solo en este dispositivo/navegador. Haz respaldos de vez en cuando.</p>
+      <p class="hint">La clasificación se guarda solo en este dispositivo/navegador. Haz respaldos de vez en cuando.</p>
       <button class="btn secondary" id="exportCsv">Descargar en Excel (CSV)</button>
       <button class="btn secondary" id="exportJson">Descargar respaldo (JSON)</button>
       <button class="btn secondary" id="importBtn">Restaurar respaldo</button>
       <input type="file" id="importFile" accept=".json,application/json" class="hidden">
-      <button class="btn secondary" id="borrarTodo" style="color:var(--hormiga);border-color:var(--hormiga)">Borrar todos los gastos</button>
+      <button class="btn secondary" id="borrarTodo" style="color:var(--hormiga);border-color:var(--hormiga)">Borrar todos los datos</button>
     </div>
   </section>
 </main>
 
 <script>
 const CATS = {
-  necesario: { nombre: 'Necesario', desc: 'Renta, súper, servicios, transporte', color: 'var(--necesario)', emoji: '🏠' },
+  necesario: { nombre: 'Necesario', desc: 'Arriendo, súper, cuentas, transporte', color: 'var(--necesario)', emoji: '🏠' },
   principal: { nombre: 'Principal', desc: 'Compras grandes o planeadas', color: 'var(--principal)', emoji: '💼' },
   hormiga:   { nombre: 'Hormiga',   desc: 'Pequeños y frecuentes: café, snacks', color: 'var(--hormiga)', emoji: '🐜' },
   gusto:     { nombre: 'Gusto',     desc: 'Ocio, salidas, caprichos', color: 'var(--gusto)', emoji: '🎉' },
 };
+// tipo de movimiento: gasto (cuenta en el resumen), ingreso, interno (entre mis cuentas), ignorado
+const TIPOS = { ingreso: '💰 Ingreso', interno: '↔️ Entre mis cuentas', ignorado: '🚫 No es gasto' };
 
-// Palabras clave para sugerir automáticamente la categoría
+// Palabras clave para sugerir la categoría de gastos ingresados a mano
 const KEYWORDS = {
-  necesario: ['renta','alquiler','luz','agua','gas','internet','teléfono','telefono','celular','súper','super','supermercado','mercado','despensa','farmacia','medicina','doctor','transporte','gasolina','metro','bus','camión','camion','pasaje','colegiatura','escuela','seguro','hipoteca','préstamo','prestamo','tarjeta'],
-  principal: ['computadora','laptop','celular nuevo','refrigerador','lavadora','mueble','auto','coche','carro','viaje','vuelo','avión','avion','televisión','television','tv','reparación','reparacion'],
-  hormiga:   ['café','cafe','snack','dulce','chicle','refresco','soda','galleta','papas','botana','agua embotellada','cigarro','propina','uber eats','rappi','didi food','app','suscripción','suscripcion','comisión','comision','lotería','loteria','pan','chocolate','helado','energética','energetica'],
-  gusto:     ['cine','restaurante','bar','cerveza','fiesta','concierto','ropa','zapatos','videojuego','juego','netflix','spotify','salida','regalo','maquillaje'],
+  necesario: ['arriendo','renta','alquiler','luz','agua','gas','internet','teléfono','telefono','celular','súper','super','supermercado','lider','jumbo','unimarc','tottus','feria','farmacia','medicina','doctor','transporte','bencina','metro','micro','bip','colegiatura','universidad','seguro','dividendo','préstamo','prestamo','tarjeta'],
+  principal: ['computador','notebook','refrigerador','lavadora','mueble','auto','viaje','vuelo','pasaje','televisor','tv','reparación','reparacion'],
+  hormiga:   ['café','cafe','snack','dulce','chicle','bebida','galleta','papas','completo','cigarro','propina','uber eats','rappi','pedidosya','suscripción','suscripcion','comisión','comision','loto','pan','chocolate','helado','energética','energetica','kiosco','oxxo','ok market','pronto'],
+  gusto:     ['cine','restaurante','bar','cerveza','fiesta','concierto','ropa','zapatillas','videojuego','juego','netflix','spotify','salida','regalo','maquillaje'],
 };
 
 const $ = s => document.querySelector(s);
-const hoy = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD local
+const hoy = () => new Date().toLocaleDateString('sv-SE');
 const mesActual = () => hoy().slice(0, 7);
 
 function load(key, def) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; } }
 function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { alert('No se pudo guardar en este navegador.'); } }
 
 let gastos = load('gastos', []);
-let ajustes = Object.assign({ moneda: '$', umbral: 100, presupuesto: 0 }, load('ajustes', {}));
+let reglas = load('reglas', []);
+let ajustes = Object.assign({ moneda: '$', umbral: 3000, presupuesto: 0, url: '', clave: '', misCuentas: [], miRut: '' }, load('ajustes', {}));
 let catSel = null, catManual = false;
+const guardarTodo = () => { save('gastos', gastos); save('reglas', reglas); save('ajustes', ajustes); };
 
-const fmt = n => ajustes.moneda + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const fechaBonita = f => new Date(f + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
-const nombreMes = m => new Date(m + '-15T12:00').toLocaleDateString('es', { month: 'long', year: 'numeric' });
+const fmt = n => ajustes.moneda + Math.round(n).toLocaleString('es-CL');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const fechaBonita = f => f ? new Date(f + 'T12:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha';
+const tipoDe = g => g.tipo || 'gasto';
+const esGasto = g => tipoDe(g) === 'gasto' && g.cat;
+const esPendiente = g => tipoDe(g) === 'gasto' && !g.cat;
 
-// ---------- Sugerencia automática ----------
+// ---------- Sugerencias y reglas ----------
+const reglaPara = desc => { const d = String(desc).toLowerCase(); return reglas.find(r => r.texto && d.includes(r.texto)); };
+
 function sugerir(desc, monto) {
   const d = desc.toLowerCase().trim();
   if (d) {
-    // 1. ¿Ya lo registraste antes? usa la misma categoría
-    const previo = [...gastos].reverse().find(g => g.desc.toLowerCase() === d);
+    const r = reglaPara(d);
+    if (r) return { cat: r.cat, razon: `Regla: contiene "${r.texto}".` };
+    const previo = [...gastos].reverse().find(g => g.cat && g.desc.toLowerCase() === d);
     if (previo) return { cat: previo.cat, razon: 'Lo clasificaste así antes.' };
-    // 2. Palabras clave
     for (const [cat, words] of Object.entries(KEYWORDS))
       if (words.some(w => d.includes(w))) return { cat, razon: `Parece un gasto ${CATS[cat].nombre.toLowerCase()}.` };
   }
-  // 3. Monto pequeño => hormiga
   if (monto > 0 && monto < ajustes.umbral) return { cat: 'hormiga', razon: `Es menor a ${fmt(ajustes.umbral)}, podría ser hormiga.` };
   return null;
 }
@@ -233,10 +291,8 @@ $('#form').addEventListener('submit', e => {
   if (!catSel) { $('#hint').textContent = '⚠️ Elige un tipo de gasto.'; return; }
   gastos.push({
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    desc: $('#desc').value.trim(),
-    monto: Math.round(parseFloat($('#monto').value) * 100) / 100,
-    fecha: $('#fecha').value,
-    cat: catSel,
+    desc: $('#desc').value.trim(), monto: Math.round(parseFloat($('#monto').value)),
+    fecha: $('#fecha').value, cat: catSel, tipo: 'gasto', origen: 'manual',
   });
   save('gastos', gastos);
   $('#desc').value = ''; $('#monto').value = '';
@@ -244,43 +300,177 @@ $('#form').addEventListener('submit', e => {
   renderTodo(); $('#desc').focus();
 });
 
+// ---------- Sincronización con el banco ----------
+const digitos = s => String(s || '').replace(/[^\dkK]/g, '').replace(/^0+/, '').toUpperCase();
+function esMio(cuenta, rut) {
+  const c = digitos(cuenta), r = digitos(rut);
+  if (r && r === digitos(ajustes.miRut)) return true;
+  return !!c && c.length >= 6 && ajustes.misCuentas.some(x => { const a = digitos(x); return a.length >= 6 && (a.endsWith(c) || c.endsWith(a)); });
+}
+function agregarMiCuenta(cuenta) {
+  const c = digitos(cuenta);
+  if (c.length >= 6 && !ajustes.misCuentas.some(x => digitos(x) === c)) ajustes.misCuentas.push(c);
+}
+const segundos = h => { const p = String(h || '').split(':').map(Number); return p.length >= 2 ? p[0] * 3600 + p[1] * 60 + (p[2] || 0) : null; };
+
+function procesarMovimientos(movs) {
+  let nuevos = 0;
+  const existentes = new Set(gastos.map(g => g.bancoId).filter(Boolean));
+  movs.filter(m => m.tipo === 'transferencia_entrada').forEach(m => agregarMiCuenta(m.destino_cuenta));
+  for (const m of movs) {
+    if (existentes.has(m.id)) continue;
+    const g = {
+      id: 'b' + m.id, bancoId: m.id, origen: 'banco', fuente: m.fuente, banco: m.banco,
+      desc: m.descripcion || 'Movimiento', monto: Number(m.monto), fecha: m.fecha, hora: m.hora,
+      medio: m.medio, intermediario: m.intermediario, tipoMov: m.tipo,
+      destinoCuenta: m.destino_cuenta, destinoRut: m.destino_rut, destinoNombre: m.destino_nombre,
+      reconocido: m.reconocido, texto: m.texto, cat: null, tipo: 'gasto',
+    };
+    if (m.tipo === 'transferencia_entrada') g.tipo = 'ingreso';
+    else { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } }
+    gastos.push(g); nuevos++;
+  }
+  detectarInternos();
+  guardarTodo();
+  return nuevos;
+}
+
+// Marca como "entre mis cuentas": transferencias hacia cuentas/RUT propios y pares salida+entrada del mismo monto y hora.
+function detectarInternos() {
+  const banco = gastos.filter(g => g.origen === 'banco' && !g.tipoManual);
+  banco.filter(g => g.tipoMov === 'transferencia_salida' && tipoDe(g) === 'gasto' && esMio(g.destinoCuenta, g.destinoRut))
+    .forEach(g => { g.tipo = 'interno'; g.cat = null; });
+  const entradas = banco.filter(g => g.tipoMov === 'transferencia_entrada' && tipoDe(g) === 'ingreso');
+  banco.filter(g => g.tipoMov === 'transferencia_salida' && !g.pareja).forEach(s => {
+    const e = entradas.find(e => !e.pareja && e.monto === s.monto && e.fecha === s.fecha && e.banco !== s.banco &&
+      (segundos(e.hora) === null || segundos(s.hora) === null || Math.abs(segundos(e.hora) - segundos(s.hora)) <= 300));
+    if (e) { s.tipo = 'interno'; s.cat = null; e.tipo = 'interno'; e.pareja = s.id; s.pareja = e.id; }
+  });
+}
+
+async function sincronizar(silencioso) {
+  if (!ajustes.url || !ajustes.clave) { if (!silencioso) alert('Primero configura la conexión en Ajustes.'); return; }
+  const est = $('#estadoSync'); est.textContent = '⏳ Sincronizando…'; $('#syncBtn').textContent = '⏳';
+  try {
+    const r = await fetch(ajustes.url + (ajustes.url.includes('?') ? '&' : '?') + 'clave=' + encodeURIComponent(ajustes.clave));
+    const data = await r.json();
+    if (!data.ok) throw new Error(data.error || 'Respuesta inválida');
+    const n = procesarMovimientos(data.movimientos || []);
+    est.textContent = `✅ Conectado. ${n} movimiento${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'}.`;
+    ajustes.ultimaSync = new Date().toISOString(); save('ajustes', ajustes);
+    renderTodo();
+    if (!silencioso && n) document.querySelector('[data-tab=agregar]').click();
+  } catch (err) {
+    est.textContent = '❌ No se pudo conectar: ' + err.message + '. Revisa la URL y la clave.';
+    if (!silencioso) alert('No se pudo sincronizar: ' + err.message);
+  } finally { $('#syncBtn').textContent = '🔄'; }
+}
+$('#syncBtn').onclick = () => sincronizar(false);
+$('#probar').onclick = () => {
+  ajustes.url = $('#urlScript').value.trim(); ajustes.clave = $('#claveScript').value.trim();
+  save('ajustes', ajustes); renderTodo(); sincronizar(false);
+};
+
+// ---------- Bandeja "Por clasificar" ----------
+function renderPendientes() {
+  const l = gastos.filter(esPendiente).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+  $('#pendientes').classList.toggle('hidden', !l.length);
+  $('#badge').classList.toggle('hidden', !l.length); $('#badge').textContent = l.length;
+  $('#listaPendientes').innerHTML = l.map(g => {
+    const esTransf = /transferencia/.test(g.tipoMov || '');
+    const sugerida = g.intermediario ? '' : (g.destinoNombre || g.desc).toLowerCase();
+    return `<div class="pend" data-id="${g.id}">
+      <div class="top"><div class="desc"><div>${esc(g.desc)}</div>
+        <small>${esc(g.banco || '')} · ${fechaBonita(g.fecha)}${g.hora ? ' ' + esc(g.hora.slice(0, 5)) : ''}${g.medio ? ' · ' + esc(g.medio) : ''}</small>
+        ${g.intermediario ? `<div class="nota">Pagado con ${esc(g.intermediario)}: el banco no dice qué compraste.</div>` : ''}
+        ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
+      </div><span class="amt">${fmt(g.monto)}</span></div>
+      <div class="ops">
+        ${Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
+        ${esTransf ? '<button data-clasificar="interno">↔️ Entre mis cuentas</button>' : ''}
+        <button data-clasificar="ignorado">🚫 No es gasto</button>
+      </div>
+      <label class="recordar"><input type="checkbox" ${sugerida ? 'checked' : ''}> Recordar: siempre que diga
+        <input type="text" value="${esc(sugerida)}"></label>
+    </div>`;
+  }).join('');
+}
+
+$('#listaPendientes').addEventListener('click', e => {
+  const b = e.target.closest('[data-clasificar]'); if (!b) return;
+  const caja = b.closest('.pend'), g = gastos.find(x => x.id === caja.dataset.id);
+  const opcion = b.dataset.clasificar;
+  const recordar = caja.querySelector('.recordar input[type=checkbox]').checked;
+  const texto = caja.querySelector('.recordar input[type=text]').value.trim().toLowerCase();
+  if (CATS[opcion]) {
+    g.cat = opcion; g.tipo = 'gasto';
+    if (recordar && texto) {
+      reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat: opcion });
+      gastos.filter(x => esPendiente(x) && x.desc.toLowerCase().includes(texto)).forEach(x => { x.cat = opcion; x.porRegla = true; });
+    }
+  } else {
+    g.tipo = opcion; g.cat = null; g.tipoManual = true;
+    if (opcion === 'interno') { agregarMiCuenta(g.destinoCuenta); if (g.destinoRut && !ajustes.miRut) ajustes.miRut = g.destinoRut; detectarInternos(); }
+  }
+  guardarTodo(); renderTodo();
+});
+
 // ---------- Listas ----------
 function itemHTML(g) {
-  const c = CATS[g.cat];
-  return `<li><span class="dot" style="--c:${c.color}"></span>
-    <div class="desc"><div>${esc(g.desc)}</div><small>${c.emoji} ${c.nombre} · ${fechaBonita(g.fecha)}</small></div>
-    <span class="amt">${fmt(g.monto)}</span>
+  const c = CATS[g.cat], t = tipoDe(g);
+  const etiqueta = t === 'gasto' ? (c ? `${c.emoji} ${c.nombre}` : '📥 Por clasificar') : TIPOS[t];
+  const origen = g.origen === 'banco' ? ` · ${esc(g.banco || 'Banco')}` : '';
+  return `<li><span class="dot" style="--c:${c ? c.color : 'var(--muted)'}"></span>
+    <div class="desc"><div>${esc(g.desc)}</div><small>${etiqueta} · ${fechaBonita(g.fecha)}${origen}</small></div>
+    <span class="amt ${t === 'ingreso' ? 'in' : ''}">${t === 'ingreso' ? '+' : ''}${fmt(g.monto)}</span>
+    ${g.origen === 'banco' && !esPendiente(g) ? `<button class="del" data-reclasificar="${g.id}" title="Volver a clasificar">↩️</button>` : ''}
     <button class="del" data-del="${g.id}" title="Eliminar">✕</button></li>`;
 }
-const ordenados = () => [...gastos].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+const ordenados = () => [...gastos].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.hora || '').localeCompare(a.hora || '') || b.id.localeCompare(a.id));
 
 document.addEventListener('click', e => {
-  const id = e.target.dataset?.del; if (!id) return;
-  const g = gastos.find(x => x.id === id);
-  if (g && confirm(`¿Eliminar "${g.desc}" (${fmt(g.monto)})?`)) {
-    gastos = gastos.filter(x => x.id !== id); save('gastos', gastos); renderTodo();
+  const id = e.target.dataset?.del, rid = e.target.dataset?.reclasificar;
+  if (id) {
+    const g = gastos.find(x => x.id === id);
+    if (g && confirm(`¿Eliminar "${g.desc}" (${fmt(g.monto)})?` + (g.origen === 'banco' ? '\n(No volverá a aparecer al sincronizar.)' : ''))) {
+      if (g.origen === 'banco') { g.tipo = 'ignorado'; g.cat = null; g.tipoManual = true; g.borrado = true; }
+      else gastos = gastos.filter(x => x.id !== id);
+      save('gastos', gastos); renderTodo();
+    }
+  }
+  if (rid) {
+    const g = gastos.find(x => x.id === rid);
+    if (g) { g.cat = null; g.tipo = g.tipoMov === 'transferencia_entrada' ? 'ingreso' : 'gasto'; g.tipoManual = g.tipo !== 'gasto'; delete g.porRegla; save('gastos', gastos); renderTodo(); }
   }
 });
 
 function renderUltimos() {
-  const l = ordenados().slice(0, 5);
-  $('#ultimos').innerHTML = l.length ? l.map(itemHTML).join('') : '<li class="empty">Aún no tienes gastos. ¡Agrega el primero!</li>';
-  const descs = [...new Set(gastos.map(g => g.desc))].slice(-50);
+  const l = ordenados().filter(esGasto).slice(0, 5);
+  $('#ultimos').innerHTML = l.length ? l.map(itemHTML).join('') : '<li class="empty">Aún no tienes gastos clasificados.</li>';
+  const descs = [...new Set(gastos.filter(g => g.origen !== 'banco').map(g => g.desc))].slice(-50);
   $('#sugerencias').innerHTML = descs.map(d => `<option value="${esc(d)}">`).join('');
 }
 
 function renderHistorial() {
-  const mes = $('#mesHist').value, cat = $('#catHist').value, q = $('#buscar').value.toLowerCase();
-  const l = ordenados().filter(g => (!mes || g.fecha.startsWith(mes)) && (!cat || g.cat === cat) && (!q || g.desc.toLowerCase().includes(q)));
+  const mes = $('#mesHist').value, filtro = $('#catHist').value, q = $('#buscar').value.toLowerCase();
+  const pasa = g => {
+    if (g.borrado) return false;
+    if (filtro === '') return esGasto(g);
+    if (filtro === 'todo') return true;
+    if (filtro === 'pendiente') return esPendiente(g);
+    if (TIPOS[filtro]) return tipoDe(g) === filtro;
+    return esGasto(g) && g.cat === filtro;
+  };
+  const l = ordenados().filter(g => (!mes || (g.fecha || '').startsWith(mes)) && pasa(g) && (!q || g.desc.toLowerCase().includes(q)));
   const total = l.reduce((s, g) => s + g.monto, 0);
-  $('#histCount').textContent = `${l.length} gasto${l.length === 1 ? '' : 's'} · ${fmt(total)}`;
-  $('#historial').innerHTML = l.length ? l.map(itemHTML).join('') : '<li class="empty">No hay gastos con estos filtros.</li>';
+  $('#histCount').textContent = `${l.length} movimiento${l.length === 1 ? '' : 's'} · ${fmt(total)}`;
+  $('#historial').innerHTML = l.length ? l.map(itemHTML).join('') : '<li class="empty">No hay movimientos con estos filtros.</li>';
 }
 
 // ---------- Resumen ----------
 function totalesPor(mes) {
   const t = Object.fromEntries(Object.keys(CATS).map(k => [k, 0]));
-  gastos.filter(g => g.fecha.startsWith(mes)).forEach(g => t[g.cat] += g.monto);
+  gastos.filter(g => esGasto(g) && (g.fecha || '').startsWith(mes)).forEach(g => t[g.cat] += g.monto);
   return t;
 }
 
@@ -293,8 +483,17 @@ function renderResumen() {
     `<div class="tot" style="--c:${c.color}"><div class="l">${c.emoji} ${c.nombre}</div><div class="n">${fmt(t[k])}</div>
      <div class="l">${total ? Math.round(t[k] / total * 100) : 0}% del total</div></div>`).join('');
 
-  // Alerta de gastos hormiga
-  const hormigas = gastos.filter(g => g.cat === 'hormiga' && g.fecha.startsWith(mes));
+  const delMes = gastos.filter(g => !g.borrado && (g.fecha || '').startsWith(mes));
+  const ingresos = delMes.filter(g => tipoDe(g) === 'ingreso').reduce((s, g) => s + g.monto, 0);
+  const internos = delMes.filter(g => tipoDe(g) === 'interno').length;
+  const pend = delMes.filter(esPendiente);
+  $('#resumenExtra').innerHTML = [
+    ingresos ? `💰 Ingresos recibidos: <b>${fmt(ingresos)}</b>` : '',
+    internos ? `↔️ ${internos} movimiento${internos === 1 ? '' : 's'} entre tus cuentas (no cuentan como gasto)` : '',
+    pend.length ? `📥 ${pend.length} por clasificar (${fmt(pend.reduce((s, g) => s + g.monto, 0))}) aún no suman al total` : '',
+  ].filter(Boolean).join('<br>');
+
+  const hormigas = delMes.filter(g => esGasto(g) && g.cat === 'hormiga');
   const h = t.hormiga;
   let msg = '';
   if (!hormigas.length) msg = '🎉 No tienes gastos hormiga registrados este mes.';
@@ -302,8 +501,7 @@ function renderResumen() {
     msg = `🐜 Este mes hiciste <b>${hormigas.length}</b> gastos hormiga por <b>${fmt(h)}</b>. `;
     const [a, m] = mes.split('-').map(Number);
     const dias = mes === mesActual() ? new Date().getDate() : new Date(a, m, 0).getDate();
-    const proyAnual = h / dias * 365;
-    msg += `A este ritmo serían unos <b>${fmt(proyAnual)}</b> al año.`;
+    msg += `A este ritmo serían unos <b>${fmt(h / dias * 365)}</b> al año.`;
     if (ajustes.presupuesto > 0) {
       const pct = Math.round(h / ajustes.presupuesto * 100);
       msg += `<br>Llevas el <b>${pct}%</b> de tu límite de ${fmt(ajustes.presupuesto)}.` + (pct >= 100 ? ' ⚠️ ¡Te pasaste!' : pct >= 80 ? ' ⚠️ Cuidado, ya casi llegas.' : '');
@@ -311,7 +509,6 @@ function renderResumen() {
   }
   $('#alertaHormiga').innerHTML = `<div class="alert">${msg}</div>`;
 
-  // Top de gastos hormiga
   const agrup = {};
   hormigas.forEach(g => { const k = g.desc.toLowerCase(); agrup[k] = agrup[k] || { desc: g.desc, n: 0, s: 0 }; agrup[k].n++; agrup[k].s += g.monto; });
   const top = Object.values(agrup).sort((a, b) => b.s - a.s).slice(0, 8);
@@ -319,23 +516,46 @@ function renderResumen() {
     ? '<tr><th>Concepto</th><th class="r">Veces</th><th class="r">Total</th></tr>' + top.map(x => `<tr><td>${esc(x.desc)}</td><td class="r">${x.n}</td><td class="r">${fmt(x.s)}</td></tr>`).join('')
     : '<tr><td class="empty">Sin datos este mes.</td></tr>';
 
-  // Últimos 6 meses
   const meses = [];
   const [ya, ma] = mes.split('-').map(Number);
-  for (let i = 5; i >= 0; i--) { const d = new Date(ya, ma - 1 - i, 1); meses.push(d.toLocaleDateString('sv-SE').slice(0, 7)); }
+  for (let i = 5; i >= 0; i--) meses.push(new Date(ya, ma - 1 - i, 1).toLocaleDateString('sv-SE').slice(0, 7));
+  const miles = n => n ? Math.round(n / 1000).toLocaleString('es-CL') + 'k' : '–';
   $('#tablaMeses').innerHTML = '<tr><th>Mes</th>' + Object.values(CATS).map(c => `<th class="r" title="${c.nombre}">${c.emoji}</th>`).join('') + '<th class="r">Total</th></tr>' +
     meses.map(m => { const tt = totalesPor(m); const s = Object.values(tt).reduce((a, b) => a + b, 0);
-      return `<tr><td>${new Date(m + '-15T12:00').toLocaleDateString('es', { month: 'short', year: '2-digit' })}</td>` +
-        Object.keys(CATS).map(k => `<td class="r">${tt[k] ? Math.round(tt[k]).toLocaleString('es-MX') : '–'}</td>`).join('') +
-        `<td class="r"><b>${Math.round(s).toLocaleString('es-MX')}</b></td></tr>`; }).join('');
+      return `<tr><td>${new Date(m + '-15T12:00').toLocaleDateString('es-CL', { month: 'short', year: '2-digit' })}</td>` +
+        Object.keys(CATS).map(k => `<td class="r">${miles(tt[k])}</td>`).join('') + `<td class="r"><b>${miles(s)}</b></td></tr>`; }).join('');
 }
 
-// ---------- Ajustes y datos ----------
-$('#moneda').value = ajustes.moneda; $('#umbral').value = ajustes.umbral; $('#presupuesto').value = ajustes.presupuesto;
-['moneda', 'umbral', 'presupuesto'].forEach(id => $('#' + id).addEventListener('change', () => {
-  ajustes = { moneda: $('#moneda').value || '$', umbral: +$('#umbral').value || 0, presupuesto: +$('#presupuesto').value || 0 };
-  save('ajustes', ajustes); renderTodo();
+// ---------- Ajustes ----------
+function renderAjustes() {
+  $('#moneda').value = ajustes.moneda; $('#umbral').value = ajustes.umbral; $('#presupuesto').value = ajustes.presupuesto;
+  $('#urlScript').value = ajustes.url; $('#claveScript').value = ajustes.clave;
+  if (document.activeElement !== $('#misCuentas')) $('#misCuentas').value = ajustes.misCuentas.join('\n');
+  $('#miRut').value = ajustes.miRut;
+  $('#syncBtn').classList.toggle('hidden', !ajustes.url);
+  $('#listaReglas').innerHTML = reglas.length ? reglas.map((r, i) =>
+    `<li><span class="dot" style="--c:${CATS[r.cat].color}"></span><div class="desc"><div>Contiene "<b>${esc(r.texto)}</b>" → ${CATS[r.cat].emoji} ${CATS[r.cat].nombre}</div></div>
+     <button class="del" data-regla="${i}" title="Eliminar regla">✕</button></li>`).join('') : '<li class="empty">Aún no hay reglas.</li>';
+}
+['moneda', 'umbral', 'presupuesto', 'miRut', 'misCuentas'].forEach(id => $('#' + id).addEventListener('change', () => {
+  Object.assign(ajustes, {
+    moneda: $('#moneda').value || '$', umbral: +$('#umbral').value || 0, presupuesto: +$('#presupuesto').value || 0,
+    miRut: $('#miRut').value.trim(), misCuentas: $('#misCuentas').value.split(/\n|,/).map(s => s.trim()).filter(Boolean),
+  });
+  detectarInternos(); guardarTodo(); renderTodo();
 }));
+$('#nuevaReglaCat').innerHTML = Object.entries(CATS).map(([k, c]) => `<option value="${k}">${c.emoji} ${c.nombre}</option>`).join('');
+$('#agregarRegla').onclick = () => {
+  const texto = $('#nuevaReglaTexto').value.trim().toLowerCase(); if (!texto) return;
+  const cat = $('#nuevaReglaCat').value;
+  reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat });
+  gastos.filter(g => esPendiente(g) && g.desc.toLowerCase().includes(texto)).forEach(g => { g.cat = cat; g.porRegla = true; });
+  $('#nuevaReglaTexto').value = ''; guardarTodo(); renderTodo();
+};
+$('#listaReglas').addEventListener('click', e => {
+  const i = e.target.dataset.regla; if (i === undefined) return;
+  reglas.splice(+i, 1); save('reglas', reglas); renderTodo();
+});
 
 function descargar(nombre, contenido, tipo) {
   const a = document.createElement('a');
@@ -343,25 +563,29 @@ function descargar(nombre, contenido, tipo) {
   a.download = nombre; a.click(); URL.revokeObjectURL(a.href);
 }
 $('#exportCsv').onclick = () => {
-  const filas = [['Fecha', 'Descripción', 'Tipo', 'Monto'], ...ordenados().map(g => [g.fecha, g.desc, CATS[g.cat].nombre, g.monto])];
-  const csv = '﻿' + filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const filas = [['Fecha', 'Hora', 'Descripción', 'Tipo', 'Categoría', 'Monto', 'Banco', 'Medio'],
+    ...ordenados().filter(g => !g.borrado).map(g => [g.fecha, g.hora || '', g.desc, tipoDe(g), g.cat ? CATS[g.cat].nombre : '', g.monto, g.banco || 'Manual', g.medio || ''])];
+  const csv = '﻿' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
   descargar(`gastos-${hoy()}.csv`, csv, 'text/csv');
 };
-$('#exportJson').onclick = () => descargar(`respaldo-gastos-${hoy()}.json`, JSON.stringify({ gastos, ajustes }, null, 2), 'application/json');
+$('#exportJson').onclick = () => {
+  const { clave, ...sinClave } = ajustes;
+  descargar(`respaldo-gastos-${hoy()}.json`, JSON.stringify({ gastos, reglas, ajustes: sinClave }, null, 2), 'application/json');
+};
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
-    const nuevos = (data.gastos || []).filter(g => g.id && g.desc && g.fecha && CATS[g.cat] && +g.monto > 0);
     const ids = new Set(gastos.map(g => g.id));
-    const agregar = nuevos.filter(g => !ids.has(g.id));
-    gastos.push(...agregar); save('gastos', gastos);
-    if (data.ajustes) { ajustes = Object.assign(ajustes, data.ajustes); save('ajustes', ajustes); }
-    alert(`Se restauraron ${agregar.length} gastos.`); location.reload();
+    const agregar = (data.gastos || []).filter(g => g.id && g.desc && !ids.has(g.id) && +g.monto > 0 && (!g.cat || CATS[g.cat]));
+    gastos.push(...agregar);
+    (data.reglas || []).forEach(r => { if (r.texto && CATS[r.cat] && !reglas.some(x => x.texto === r.texto)) reglas.push(r); });
+    if (data.ajustes) ajustes = Object.assign(ajustes, data.ajustes, { clave: ajustes.clave });
+    guardarTodo(); alert(`Se restauraron ${agregar.length} movimientos.`); location.reload();
   } catch { alert('El archivo no es un respaldo válido.'); }
 };
 $('#borrarTodo').onclick = () => {
-  if (confirm('¿Seguro que quieres borrar TODOS tus gastos? Esto no se puede deshacer.')) { gastos = []; save('gastos', gastos); renderTodo(); }
+  if (confirm('¿Seguro que quieres borrar TODOS tus gastos y reglas? Esto no se puede deshacer.')) { gastos = []; reglas = []; guardarTodo(); renderTodo(); }
 };
 
 // ---------- Navegación ----------
@@ -371,13 +595,18 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   renderTodo();
 });
 
-$('#catHist').innerHTML = '<option value="">Todos</option>' + Object.entries(CATS).map(([k, c]) => `<option value="${k}">${c.emoji} ${c.nombre}</option>`).join('');
+$('#catHist').innerHTML = '<option value="">Todos los gastos</option>' +
+  Object.entries(CATS).map(([k, c]) => `<option value="${k}">${c.emoji} ${c.nombre}</option>`).join('') +
+  '<option value="pendiente">📥 Por clasificar</option>' +
+  Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('') +
+  '<option value="todo">Todos los movimientos</option>';
 ['#mesHist', '#catHist', '#buscar'].forEach(s => $(s).addEventListener('input', renderHistorial));
 $('#mesResumen').addEventListener('input', renderResumen);
 $('#fecha').value = hoy(); $('#mesResumen').value = mesActual(); $('#mesHist').value = mesActual();
 
-function renderTodo() { renderCats(); renderUltimos(); renderHistorial(); renderResumen(); }
+function renderTodo() { renderCats(); renderPendientes(); renderUltimos(); renderHistorial(); renderResumen(); renderAjustes(); }
 renderTodo();
+if (ajustes.url && ajustes.clave) sincronizar(true);
 </script>
 </body>
 </html>

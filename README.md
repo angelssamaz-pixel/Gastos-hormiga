@@ -4,7 +4,7 @@ App sencilla para registrar tus compras y separarlas por tipo de gasto:
 
 | Tipo | Ejemplos |
 |---|---|
-| 🏠 **Necesario** | Renta, súper, servicios, transporte, medicinas |
+| 🏠 **Necesario** | Arriendo, súper, cuentas, transporte, medicinas |
 | 💼 **Principal** | Compras grandes o planeadas: laptop, muebles, viajes |
 | 🐜 **Hormiga** | Pequeños y frecuentes: café, snacks, refrescos, propinas |
 | 🎉 **Gusto** | Ocio y caprichos: cine, restaurantes, ropa |
@@ -17,6 +17,10 @@ App sencilla para registrar tus compras y separarlas por tipo de gasto:
 - **Resumen mensual** con totales y porcentaje por tipo, cuánto te costarían tus gastos hormiga en un año, en qué se van (top de conceptos) y comparación de los últimos 6 meses.
 - **Límite mensual** opcional para gastos hormiga con aviso al acercarte.
 - **Exportar a Excel (CSV)** y respaldo/restauración en JSON.
+- **Conexión con tus bancos (Santander y BancoEstado, Chile):** lee automáticamente las notificaciones
+  del celular (vía MacroDroid) y los correos de Gmail, los deja en una bandeja **📥 Por clasificar**,
+  aprende reglas por comercio y detecta solas las **transferencias entre tus propias cuentas**.
+  Instalación paso a paso: [docs/INSTALACION.md](docs/INSTALACION.md).
 
 ## Cómo usarla
 
@@ -26,5 +30,14 @@ Es un solo archivo (`index.html`), no necesita instalación ni servidor:
 2. **En tu celular (recomendado):** activa GitHub Pages en el repositorio
    (*Settings → Pages → Branch: main / root*) y abre el enlace que te da.
    Luego, en el navegador del celular, elige *"Agregar a pantalla de inicio"* para usarla como app.
+
+## Estructura
+
+| Archivo | Qué es |
+|---|---|
+| `index.html` | La app (todo en un archivo) |
+| `apps-script/Codigo.gs` | Programa para Google Sheets que recibe notificaciones y lee correos de los bancos |
+| `docs/INSTALACION.md` | Guía para conectar tus bancos |
+| `tests/parser.test.js` | Pruebas del lector de mensajes bancarios (`node tests/parser.test.js`) |
 
 > Los datos se guardan solo en el navegador del dispositivo donde la uses. Descarga un respaldo de vez en cuando desde **Ajustes**.
