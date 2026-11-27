@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <title>Gastos Hormiga</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
   :root {
     --bg: #f6f7f9; --card: #ffffff; --text: #1f2933; --muted: #6b7280; --line: #e5e7eb;
@@ -608,6 +611,7 @@ $('#fecha').value = hoy(); $('#mesResumen').value = mesActual(); $('#mesHist').v
 function renderTodo() { renderCats(); renderPendientes(); renderUltimos(); renderHistorial(); renderResumen(); renderAjustes(); }
 renderTodo();
 if (ajustes.url && ajustes.clave) sincronizar(true);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

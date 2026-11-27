@@ -29,7 +29,8 @@ Es un solo archivo (`index.html`), no necesita instalación ni servidor:
 1. **En tu computadora:** descarga `index.html` y ábrelo con tu navegador.
 2. **En tu celular (recomendado):** activa GitHub Pages en el repositorio
    (*Settings → Pages → Branch: main / root*) y abre el enlace que te da.
-   Luego, en el navegador del celular, elige *"Agregar a pantalla de inicio"* para usarla como app.
+   Luego ábrelo en Chrome del celular y elige **⋮ → Instalar app** (o *Agregar a pantalla principal*):
+   queda con su propio ícono, se abre en su propia ventana y funciona sin internet para anotar gastos.
 
 ## Estructura
 
