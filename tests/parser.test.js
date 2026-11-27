@@ -56,6 +56,12 @@ Nota: este e-mail es generado de manera automática.`,
     esperado: { tipo: 'transferencia_salida', monto: 154000, fecha: '2026-11-20', descripcion: 'Transferencia a Academia de Ingles', destino: { nombre: 'Academia de Ingles', rut: '76.543.210-K', banco: 'Banco de Chile / Edwards-Citi', tipoCuenta: 'Cuenta Corriente', cuenta: '0-000-98-76543-2' } },
   },
   {
+    nombre: 'Santander — compra con tarjeta de débito (notificación)',
+    texto: 'El 27-11-2026 19:17 se realizó una compra con tu Tarjeta de Débito terminada en 1234 en MERPAGO*MITERRUNO Las Condes CL por $3.400.',
+    banco: 'Santander', fuente: 'notificacion',
+    esperado: { tipo: 'compra', monto: 3400, fecha: '2026-11-27', hora: '19:17', descripcion: 'MITERRUNO Las Condes', intermediario: 'Mercado Pago', medio: 'Tarjeta de Débito', reconocido: true },
+  },
+  {
     nombre: 'Formato desconocido con monto (queda para revisar)',
     texto: 'Compra aprobada por $4.500 en CAFETERIA EL GRANO el 26/11/2026',
     banco: 'Santander', fuente: 'notificacion',

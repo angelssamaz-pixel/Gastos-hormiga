@@ -378,11 +378,12 @@ function renderPendientes() {
   $('#badge').classList.toggle('hidden', !l.length); $('#badge').textContent = l.length;
   $('#listaPendientes').innerHTML = l.map(g => {
     const esTransf = /transferencia/.test(g.tipoMov || '');
-    const sugerida = g.intermediario ? '' : (g.destinoNombre || g.desc).toLowerCase();
+    const generico = /^(mercado ?libre|mercado ?pago)/i.test(g.desc);
+    const sugerida = generico ? '' : (g.destinoNombre || g.desc).toLowerCase();
     return `<div class="pend" data-id="${g.id}">
       <div class="top"><div class="desc"><div>${esc(g.desc)}</div>
-        <small>${esc(g.banco || '')} · ${fechaBonita(g.fecha)}${g.hora ? ' ' + esc(g.hora.slice(0, 5)) : ''}${g.medio ? ' · ' + esc(g.medio) : ''}</small>
-        ${g.intermediario ? `<div class="nota">Pagado con ${esc(g.intermediario)}: el banco no dice qué compraste.</div>` : ''}
+        <small>${esc(g.banco || '')} · ${fechaBonita(g.fecha)}${g.hora ? ' ' + esc(g.hora.slice(0, 5)) : ''}${g.medio ? ' · ' + esc(g.medio) : ''}${g.intermediario && !generico ? ' · vía ' + esc(g.intermediario) : ''}</small>
+        ${generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
         ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
       </div><span class="amt">${fmt(g.monto)}</span></div>
       <div class="ops">

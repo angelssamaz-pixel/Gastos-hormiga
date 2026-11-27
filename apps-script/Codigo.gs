@@ -231,6 +231,16 @@ const MOLDES = [
       destino: { cuenta: m[5], banco: 'Santander' },
     }),
   },
+  { // Santander — compra con tarjeta (notificación). Ej: "El 27-11-2026 19:17 se realizó una compra con tu Tarjeta de Débito terminada en 1234 en MERPAGO*COMERCIO Las Condes CL por $3.400."
+    re: /El (\d{2})-(\d{2})-(\d{4}) (\d{1,2}:\d{2}(?::\d{2})?) se realiz[oó] una compra con tu Tarjeta de (\S+)(?: terminada en (\d{4}))? en (.+?) por \$ ?([\d.]+)/i,
+    armar: m => {
+      const c = limpiarComercio(m[7]);
+      return {
+        tipo: 'compra', monto: monto_(m[8]), descripcion: c.nombre, intermediario: c.intermediario,
+        medio: 'Tarjeta de ' + m[5], fecha: fecha_(m[1], m[2], m[3]), hora: m[4],
+      };
+    },
+  },
   { // Santander — comprobante de transferencia (correo)
     re: /transferencia realizada el (\d{2})\/(\d{2})\/(\d{4}).*?Monto transferido \$ ?([\d.]+).*?Datos de destino Nombre (.+?) RUT ([\dkK.\-]+) Banco (.+?) Tipo de cuenta (.+?) N\S* de cuenta ([\d\-]+)/i,
     armar: m => ({
