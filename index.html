@@ -592,12 +592,37 @@ $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
-    const ids = new Set(gastos.map(g => g.id));
-    const agregar = (data.gastos || []).filter(g => g.id && g.desc && !ids.has(g.id) && +g.monto > 0 && (!g.cat || CATS[g.cat]));
-    gastos.push(...agregar);
-    (data.reglas || []).forEach(r => { if (r.texto && CATS[r.cat] && !reglas.some(x => x.texto === r.texto)) reglas.push(r); });
-    if (data.ajustes) ajustes = Object.assign(ajustes, data.ajustes, { clave: ajustes.clave });
-    guardarTodo(); alert(`Se restauraron ${agregar.length} movimientos.`); location.reload();
+    const validos = (data.gastos || []).filter(g => g.id && g.desc && +g.monto > 0 && (!g.cat || CATS[g.cat]));
+    const porId = new Map(gastos.map(g => [g.id, g]));
+    let nuevos = 0, actualizados = 0;
+    // Campos de clasificación que se copian del respaldo a un movimiento que ya existe.
+    const CAMPOS = ['cat', 'tipo', 'nota', 'tipoManual', 'borrado', 'porRegla', 'pareja'];
+    for (const r of validos) {
+      const actual = porId.get(r.id);
+      if (!actual) { gastos.push(r); nuevos++; continue; }
+      // El respaldo manda, salvo que ahí siga sin clasificar y aquí ya esté clasificado.
+      if (esPendiente(r) && !r.nota && !esPendiente(actual)) continue;
+      const antes = JSON.stringify(CAMPOS.map(c => actual[c]));
+      CAMPOS.forEach(c => { if (r[c] === undefined) delete actual[c]; else actual[c] = r[c]; });
+      if (JSON.stringify(CAMPOS.map(c => actual[c])) !== antes) actualizados++;
+    }
+    (data.reglas || []).forEach(r => {
+      if (!r.texto || !CATS[r.cat]) return;
+      reglas = reglas.filter(x => x.texto !== r.texto); reglas.push({ texto: r.texto, cat: r.cat });
+    });
+    if (data.ajustes) {
+      const a = data.ajustes;
+      const cuentas = [...ajustes.misCuentas, ...(a.misCuentas || [])];
+      ajustes = Object.assign(ajustes, a, {
+        clave: ajustes.clave, url: ajustes.url || a.url || '', miRut: ajustes.miRut || a.miRut || '',
+        misCuentas: cuentas.filter((c, i) => cuentas.findIndex(x => digitos(x) === digitos(c)) === i),
+      });
+    }
+    // Lo que sigue pendiente puede quedar resuelto por las reglas recién restauradas.
+    gastos.filter(g => esPendiente(g) && g.origen === 'banco').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
+    detectarInternos(); guardarTodo();
+    alert(`Respaldo restaurado: ${nuevos} movimiento${nuevos === 1 ? '' : 's'} nuevo${nuevos === 1 ? '' : 's'} y ${actualizados} clasificacion${actualizados === 1 ? '' : 'es'} actualizada${actualizados === 1 ? '' : 's'}.`);
+    location.reload();
   } catch { alert('El archivo no es un respaldo válido.'); }
 };
 $('#borrarTodo').onclick = () => {
