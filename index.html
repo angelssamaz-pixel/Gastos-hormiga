@@ -74,6 +74,8 @@
   .pend .recordar { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); margin: 8px 0 0; }
   .pend .recordar input { width: auto; }
   .pend .recordar input[type=text] { flex: 1; padding: 4px 6px; font-size: .8rem; }
+  .pend .nota-input { margin-top: 8px; padding: 8px; font-size: .9rem; }
+  .pend .ayuda { font-size: .78rem; color: var(--muted); margin-top: 6px; }
   .nota { font-size: .8rem; color: var(--gusto); margin-top: 4px; }
   .status { font-size: .85rem; margin-top: 8px; }
   .reglas li .desc div { white-space: normal; }
@@ -389,13 +391,15 @@ function renderPendientes() {
         ${generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
         ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
       </div><span class="amt">${fmt(g.monto)}</span></div>
+      <input class="nota-input" placeholder="${generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
       <div class="ops">
         ${Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
         ${esTransf ? '<button data-clasificar="interno">↔️ Entre mis cuentas</button>' : ''}
         <button data-clasificar="ignorado">🚫 No es gasto</button>
       </div>
-      <label class="recordar"><input type="checkbox" ${sugerida ? 'checked' : ''}> Recordar: siempre que diga
-        <input type="text" value="${esc(sugerida)}"></label>
+      ${generico ? `<div class="ayuda">Cada compra aquí es distinta, así que no se crea regla: siempre te preguntará.</div>`
+        : `<label class="recordar"><input type="checkbox" ${sugerida ? 'checked' : ''}> Regla: clasificar igual cuando el banco diga
+        <input type="text" value="${esc(sugerida)}"></label>`}
     </div>`;
   }).join('');
 }
@@ -404,8 +408,10 @@ $('#listaPendientes').addEventListener('click', e => {
   const b = e.target.closest('[data-clasificar]'); if (!b) return;
   const caja = b.closest('.pend'), g = gastos.find(x => x.id === caja.dataset.id);
   const opcion = b.dataset.clasificar;
-  const recordar = caja.querySelector('.recordar input[type=checkbox]').checked;
-  const texto = caja.querySelector('.recordar input[type=text]').value.trim().toLowerCase();
+  const recordar = !!caja.querySelector('.recordar input[type=checkbox]')?.checked;
+  const texto = (caja.querySelector('.recordar input[type=text]')?.value || '').trim().toLowerCase();
+  const nota = caja.querySelector('.nota-input').value.trim();
+  if (nota) g.nota = nota; else delete g.nota;
   if (CATS[opcion]) {
     g.cat = opcion; g.tipo = 'gasto';
     if (recordar && texto) {
@@ -425,15 +431,21 @@ function itemHTML(g) {
   const etiqueta = t === 'gasto' ? (c ? `${c.emoji} ${c.nombre}` : '📥 Por clasificar') : TIPOS[t];
   const origen = g.origen === 'banco' ? ` · ${esc(g.banco || 'Banco')}` : '';
   return `<li><span class="dot" style="--c:${c ? c.color : 'var(--muted)'}"></span>
-    <div class="desc"><div>${esc(g.desc)}</div><small>${etiqueta} · ${fechaBonita(g.fecha)}${origen}</small></div>
+    <div class="desc"><div>${esc(g.nota || g.desc)}</div><small>${etiqueta} · ${fechaBonita(g.fecha)}${origen}${g.nota ? ' · ' + esc(g.desc) : ''}</small></div>
     <span class="amt ${t === 'ingreso' ? 'in' : ''}">${t === 'ingreso' ? '+' : ''}${fmt(g.monto)}</span>
+    <button class="del" data-nota="${g.id}" title="Escribir qué fue">✏️</button>
     ${g.origen === 'banco' && !esPendiente(g) ? `<button class="del" data-reclasificar="${g.id}" title="Volver a clasificar">↩️</button>` : ''}
     <button class="del" data-del="${g.id}" title="Eliminar">✕</button></li>`;
 }
 const ordenados = () => [...gastos].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.hora || '').localeCompare(a.hora || '') || b.id.localeCompare(a.id));
 
 document.addEventListener('click', e => {
-  const id = e.target.dataset?.del, rid = e.target.dataset?.reclasificar;
+  const id = e.target.dataset?.del, rid = e.target.dataset?.reclasificar, nid = e.target.dataset?.nota;
+  if (nid) {
+    const g = gastos.find(x => x.id === nid);
+    const n = g && prompt(`¿Qué fue "${g.desc}" (${fmt(g.monto)})?`, g.nota || '');
+    if (n !== null && g) { if (n.trim()) g.nota = n.trim(); else delete g.nota; save('gastos', gastos); renderTodo(); }
+  }
   if (id) {
     const g = gastos.find(x => x.id === id);
     if (g && confirm(`¿Eliminar "${g.desc}" (${fmt(g.monto)})?` + (g.origen === 'banco' ? '\n(No volverá a aparecer al sincronizar.)' : ''))) {
@@ -465,7 +477,7 @@ function renderHistorial() {
     if (TIPOS[filtro]) return tipoDe(g) === filtro;
     return esGasto(g) && g.cat === filtro;
   };
-  const l = ordenados().filter(g => (!mes || (g.fecha || '').startsWith(mes)) && pasa(g) && (!q || g.desc.toLowerCase().includes(q)));
+  const l = ordenados().filter(g => (!mes || (g.fecha || '').startsWith(mes)) && pasa(g) && (!q || (g.desc + ' ' + (g.nota || '')).toLowerCase().includes(q)));
   const total = l.reduce((s, g) => s + g.monto, 0);
   $('#histCount').textContent = `${l.length} movimiento${l.length === 1 ? '' : 's'} · ${fmt(total)}`;
   $('#historial').innerHTML = l.length ? l.map(itemHTML).join('') : '<li class="empty">No hay movimientos con estos filtros.</li>';
@@ -514,7 +526,7 @@ function renderResumen() {
   $('#alertaHormiga').innerHTML = `<div class="alert">${msg}</div>`;
 
   const agrup = {};
-  hormigas.forEach(g => { const k = g.desc.toLowerCase(); agrup[k] = agrup[k] || { desc: g.desc, n: 0, s: 0 }; agrup[k].n++; agrup[k].s += g.monto; });
+  hormigas.forEach(g => { const d = g.nota || g.desc, k = d.toLowerCase(); agrup[k] = agrup[k] || { desc: d, n: 0, s: 0 }; agrup[k].n++; agrup[k].s += g.monto; });
   const top = Object.values(agrup).sort((a, b) => b.s - a.s).slice(0, 8);
   $('#topHormiga').innerHTML = top.length
     ? '<tr><th>Concepto</th><th class="r">Veces</th><th class="r">Total</th></tr>' + top.map(x => `<tr><td>${esc(x.desc)}</td><td class="r">${x.n}</td><td class="r">${fmt(x.s)}</td></tr>`).join('')
@@ -567,8 +579,8 @@ function descargar(nombre, contenido, tipo) {
   a.download = nombre; a.click(); URL.revokeObjectURL(a.href);
 }
 $('#exportCsv').onclick = () => {
-  const filas = [['Fecha', 'Hora', 'Descripción', 'Tipo', 'Categoría', 'Monto', 'Banco', 'Medio'],
-    ...ordenados().filter(g => !g.borrado).map(g => [g.fecha, g.hora || '', g.desc, tipoDe(g), g.cat ? CATS[g.cat].nombre : '', g.monto, g.banco || 'Manual', g.medio || ''])];
+  const filas = [['Fecha', 'Hora', 'Descripción', 'Nota', 'Tipo', 'Categoría', 'Monto', 'Banco', 'Medio'],
+    ...ordenados().filter(g => !g.borrado).map(g => [g.fecha, g.hora || '', g.desc, g.nota || '', tipoDe(g), g.cat ? CATS[g.cat].nombre : '', g.monto, g.banco || 'Manual', g.medio || ''])];
   const csv = '﻿' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
   descargar(`gastos-${hoy()}.csv`, csv, 'text/csv');
 };
