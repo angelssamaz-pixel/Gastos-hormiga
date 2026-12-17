@@ -6,12 +6,14 @@
  *  - (Opcional) Revisa cada 15 minutos los correos de tus bancos en Gmail.
  *  - Entiende el texto, saca fecha, monto, comercio, etc. y lo guarda en la hoja "Movimientos".
  *  - Entrega esos movimientos a la app Gastos Hormiga cuando le das "Sincronizar".
+ *  - Guarda tus clasificaciones (hoja "Clasificaciones") para que el PC y el celular vean lo mismo.
  *
  * Instrucciones de instalación: docs/INSTALACION.md
  */
 
 const CONFIG = {
   HOJA: 'Movimientos',
+  HOJA_CLASIFICACIONES: 'Clasificaciones',
   REVISAR_CORREOS: true,          // pon false si solo quieres usar las notificaciones
   REMITENTES: ['mensajeria@santander.cl', 'notificaciones@correo.bancoestado.cl'],
   ETIQUETA: 'gastos-hormiga-procesado',
@@ -45,6 +47,7 @@ function configurar() {
 function doPost(e) {
   const p = leerParametros_(e);
   if (!claveValida_(p.clave)) return json_({ ok: false, error: 'Clave incorrecta' });
+  if (p.accion === 'guardar') return json_({ ok: true, guardados: guardarClasificaciones_(p.registros || []) });
 
   const texto = [p.titulo, p.texto].filter(Boolean).join('. ');
   const banco = detectarBanco(p.app || texto);
@@ -71,7 +74,66 @@ function doGet(e) {
       destino_cuenta: String(m.destino_cuenta || ''),
       reconocido: m.reconocido === true || m.reconocido === 'TRUE',
     }));
-  return json_({ ok: true, movimientos });
+  return json_({ ok: true, movimientos, clasificaciones: leerClasificaciones_() });
+}
+
+/* =================== 3b. Clasificaciones compartidas entre dispositivos =================== *
+ * Cada fila: id del movimiento, cuándo se cambió (milisegundos) y los datos en JSON.
+ * Si dos dispositivos cambian lo mismo, gana el cambio más reciente.
+ */
+
+function hojaClasificaciones_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let h = ss.getSheetByName(CONFIG.HOJA_CLASIFICACIONES);
+  if (!h) {
+    h = ss.insertSheet(CONFIG.HOJA_CLASIFICACIONES);
+    h.getRange('A:A').setNumberFormat('@');
+    h.appendRow(['id', 'actualizado', 'datos']);
+    h.setFrozenRows(1);
+  }
+  return h;
+}
+
+function leerClasificaciones_() {
+  const filas = hojaClasificaciones_().getDataRange().getValues();
+  filas.shift();
+  return filas.filter(f => f[0] !== '').map(f => {
+    let datos = {};
+    try { datos = JSON.parse(f[2] || '{}'); } catch (_) { /* fila dañada: se ignora */ }
+    return { id: String(f[0]), actualizado: Number(f[1]) || 0, datos };
+  });
+}
+
+function guardarClasificaciones_(registros) {
+  // Si llegan varias versiones del mismo id, se queda la más reciente.
+  const unicos = new Map();
+  (Array.isArray(registros) ? registros : []).forEach(r => {
+    if (!r || !r.id) return;
+    const id = String(r.id), act = Number(r.actualizado) || 0;
+    if (!unicos.has(id) || unicos.get(id).actualizado < act) unicos.set(id, { id, actualizado: act, datos: r.datos || {} });
+  });
+  if (!unicos.size) return 0;
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const h = hojaClasificaciones_();
+    const filas = h.getDataRange().getValues();
+    const fila = new Map();
+    filas.forEach((f, i) => { if (i > 0) fila.set(String(f[0]), { n: i + 1, act: Number(f[1]) || 0 }); });
+    const nuevas = [];
+    let guardados = 0;
+    unicos.forEach(r => {
+      const valores = [r.id, r.actualizado, JSON.stringify(r.datos)];
+      const existe = fila.get(r.id);
+      if (!existe) { nuevas.push(valores); guardados++; }
+      else if (r.actualizado > existe.act) { h.getRange(existe.n, 1, 1, 3).setValues([valores]); guardados++; }
+    });
+    if (nuevas.length) h.getRange(h.getLastRow() + 1, 1, nuevas.length, 3).setValues(nuevas);
+    return guardados;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* =================== 4. Revisar correos de Gmail =================== */
@@ -146,7 +208,7 @@ function hoja_() {
 
 function leerParametros_(e) {
   const p = Object.assign({}, (e && e.parameter) || {});
-  if (e && e.postData && /json/.test(e.postData.type)) {
+  if (e && e.postData && (/json/.test(e.postData.type) || /^\s*\{/.test(e.postData.contents || ''))) {
     try { Object.assign(p, JSON.parse(e.postData.contents)); } catch (_) { /* ignorar */ }
   }
   return p;
@@ -306,4 +368,4 @@ function monto_(s) { return parseInt(String(s).replace(/\D/g, ''), 10) || 0; }
 function fecha_(d, m, y) { return y + '-' + m + '-' + d; }
 
 /* Exportar para pruebas en Node (no afecta a Google Apps Script). */
-if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio };
+if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio, doGet, doPost, configurar };

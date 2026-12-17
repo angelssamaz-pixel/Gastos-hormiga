@@ -1,0 +1,54 @@
+// Pruebas del programa de Google con una simulación de Apps Script. Ejecutar: node tests/apps-script.test.js
+const assert = require('assert');
+const { instalar } = require('./google-falso');
+const { hojas, props } = instalar();
+const gs = require('../apps-script/Codigo.gs');
+
+gs.configurar();
+const clave = props.CLAVE;
+const get = p => JSON.parse(gs.doGet({ parameter: p }).texto);
+const post = (parametros, cuerpo) => JSON.parse(gs.doPost({
+  parameter: parametros || {},
+  postData: cuerpo ? { type: 'text/plain', contents: JSON.stringify(cuerpo) } : undefined,
+}).texto);
+
+// Clave incorrecta
+assert.strictEqual(get({ clave: 'mala' }).ok, false);
+assert.strictEqual(post({ clave: 'mala', texto: 'x' }).ok, false);
+
+// Notificación de MacroDroid (parámetros en la URL)
+const notif = { clave, app: 'Santander', titulo: 'Santander', texto: 'El 27-11-2026 19:17 se realizó una compra con tu Tarjeta de Débito terminada en 1234 en MERPAGO*MITERRUNO Las Condes CL por $3.400.' };
+assert.strictEqual(post(notif).guardado, 'nuevo');
+assert.strictEqual(post(notif).guardado, 'repetido');
+// Publicidad: se ignora
+assert.match(post({ clave, app: 'Santander', titulo: 'Tips', texto: 'Tips para tu salud financiera: ahorra $40.000' }).guardado, /ignorado/);
+
+let r = get({ clave });
+assert.strictEqual(r.movimientos.length, 1);
+assert.strictEqual(r.movimientos[0].monto, 3400);
+assert.deepStrictEqual(r.clasificaciones, []);
+const idMov = 'b' + r.movimientos[0].id;
+console.log('✔ Notificaciones, repetidos y publicidad');
+
+// Clasificaciones: guardar (JSON enviado como texto, como lo hace la app)
+r = post(null, { clave, accion: 'guardar', registros: [
+  { id: idMov, actualizado: 1000, datos: { cat: 'hormiga', tipo: 'gasto', nota: 'Pan' } },
+  { id: '__reglas__', actualizado: 1000, datos: { reglas: [{ texto: 'miterruno', cat: 'hormiga' }] } },
+] });
+assert.strictEqual(r.guardados, 2);
+// Un cambio más antiguo no pisa uno más nuevo
+assert.strictEqual(post(null, { clave, accion: 'guardar', registros: [{ id: idMov, actualizado: 500, datos: { cat: 'gusto' } }] }).guardados, 0);
+// Un cambio más nuevo sí lo reemplaza; duplicados en el mismo envío se quedan con el más nuevo
+assert.strictEqual(post(null, { clave, accion: 'guardar', registros: [
+  { id: idMov, actualizado: 2000, datos: { cat: 'necesario', tipo: 'gasto' } },
+  { id: idMov, actualizado: 3000, datos: { cat: 'gusto', tipo: 'gasto', nota: 'Torta' } },
+] }).guardados, 1);
+
+r = get({ clave });
+const c = Object.fromEntries(r.clasificaciones.map(x => [x.id, x]));
+assert.strictEqual(c[idMov].actualizado, 3000);
+assert.deepStrictEqual(c[idMov].datos, { cat: 'gusto', tipo: 'gasto', nota: 'Torta' });
+assert.strictEqual(c.__reglas__.datos.reglas[0].texto, 'miterruno');
+assert.strictEqual(hojas.Clasificaciones.filas.length, 3);
+console.log('✔ Clasificaciones: guardar, gana el más reciente, sin duplicar filas');
+console.log('\nTodo correcto');

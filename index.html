@@ -175,6 +175,7 @@
       <input id="claveScript" type="password" autocomplete="off">
       <button class="btn" id="probar">Conectar y sincronizar</button>
       <div class="status" id="estadoSync"></div>
+      <div class="status" id="estadoCompartir"></div>
     </div>
     <div class="card">
       <h2>👤 Mis cuentas</h2>
@@ -246,6 +247,103 @@ let ajustes = Object.assign({ moneda: '$', umbral: 3000, presupuesto: 0, url: ''
 let catSel = null, catManual = false;
 const guardarTodo = () => { save('gastos', gastos); save('reglas', reglas); save('ajustes', ajustes); };
 
+// ---------- Clasificaciones compartidas (PC ↔ celular) a través de tu hoja de Google ----------
+// Cada cambio hecho a mano se marca con la hora ("mod") y se sube; gana el cambio más reciente.
+const CAMPOS_CLASIF = ['cat', 'tipo', 'nota', 'tipoManual', 'borrado', 'porRegla', 'pareja'];
+let porSubir = new Set(load('porSubir', []));
+let servidorSinCompartir = false, temporizadorSubida = null;
+const guardarPorSubir = () => save('porSubir', [...porSubir]);
+function tocar(g) { g.mod = Date.now(); porSubir.add(g.id); guardarPorSubir(); programarSubida(); }
+function tocarReglas() { ajustes.reglasMod = Date.now(); porSubir.add('__reglas__'); guardarPorSubir(); programarSubida(); }
+function tocarPreferencias() { ajustes.prefMod = Date.now(); porSubir.add('__ajustes__'); guardarPorSubir(); programarSubida(); }
+const preferenciasCompartidas = () => ({ misCuentas: ajustes.misCuentas, miRut: ajustes.miRut, umbral: ajustes.umbral, presupuesto: ajustes.presupuesto, moneda: ajustes.moneda });
+
+function registroDe(id) {
+  if (id === '__reglas__') return { id, actualizado: ajustes.reglasMod || 1, datos: { reglas } };
+  if (id === '__ajustes__') return { id, actualizado: ajustes.prefMod || 1, datos: preferenciasCompartidas() };
+  const g = gastos.find(x => x.id === id);
+  if (!g) return null;
+  let datos;
+  if (g.origen === 'banco') { datos = {}; CAMPOS_CLASIF.forEach(c => { if (g[c] !== undefined) datos[c] = g[c]; }); }
+  else { const { mod, ...resto } = g; datos = resto; }
+  return { id, actualizado: g.mod || 1, datos };
+}
+
+function programarSubida() {
+  clearTimeout(temporizadorSubida);
+  temporizadorSubida = setTimeout(() => subirCambios().then(renderEstadoCompartir), 1500);
+}
+
+async function subirCambios() {
+  if (!ajustes.url || !ajustes.clave || !porSubir.size || servidorSinCompartir) return true;
+  const registros = [...porSubir].map(registroDe).filter(Boolean);
+  try {
+    const r = await fetch(ajustes.url, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ clave: ajustes.clave, accion: 'guardar', registros }),
+    });
+    const data = await r.json();
+    if (!data.ok) throw new Error(data.error);
+    if (data.guardados === undefined) { servidorSinCompartir = true; return false; }
+    // Solo se quitan de la cola los que no cambiaron mientras se subían.
+    registros.forEach(reg => { const actual = registroDe(reg.id); if (!actual || actual.actualizado === reg.actualizado) porSubir.delete(reg.id); });
+    guardarPorSubir();
+    return true;
+  } catch { return false; }
+}
+
+function aplicarClasificacionesRemotas(lista) {
+  let cambios = 0;
+  for (const r of lista) {
+    const act = Number(r.actualizado) || 0, d = r.datos || {};
+    if (r.id === '__reglas__') {
+      if (act > (ajustes.reglasMod || 0)) { reglas = (d.reglas || []).filter(x => x.texto && CATS[x.cat]); ajustes.reglasMod = act; porSubir.delete(r.id); cambios++; }
+      continue;
+    }
+    if (r.id === '__ajustes__') {
+      if (act > (ajustes.prefMod || 0)) {
+        ['misCuentas', 'miRut', 'umbral', 'presupuesto', 'moneda'].forEach(k => { if (d[k] !== undefined) ajustes[k] = d[k]; });
+        ajustes.prefMod = act; porSubir.delete(r.id); cambios++;
+      }
+      continue;
+    }
+    const g = gastos.find(x => x.id === r.id);
+    if (!g) {
+      if (d.origen === 'manual' && d.desc && +d.monto > 0) { gastos.push({ ...d, id: r.id, mod: act }); cambios++; }
+      continue;
+    }
+    if ((g.mod || 0) >= act) continue;
+    if (g.origen === 'banco') CAMPOS_CLASIF.forEach(c => { if (d[c] === undefined) delete g[c]; else g[c] = d[c]; });
+    else Object.assign(g, d, { id: g.id });
+    g.mod = act; porSubir.delete(r.id); cambios++;
+  }
+  // Lo que siga pendiente puede quedar resuelto con reglas que llegaron del otro dispositivo.
+  gastos.filter(g => esPendiente(g) && g.origen === 'banco').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
+  guardarPorSubir();
+  return cambios;
+}
+
+// La primera vez, lo ya organizado en este dispositivo se prepara para subir.
+// Lo clasificado a mano pesa más que lo clasificado por regla, para no perderlo.
+function prepararPrimeraSubida() {
+  gastos.forEach(g => {
+    const organizado = g.origen === 'manual' || g.nota || (g.origen === 'banco' && (g.tipoManual || (g.cat && !esPendiente(g))));
+    if (!organizado || g.mod) return;
+    g.mod = g.porRegla ? 1 : 2; porSubir.add(g.id);
+  });
+  if (reglas.length && !ajustes.reglasMod) { ajustes.reglasMod = 2; porSubir.add('__reglas__'); }
+  if ((ajustes.miRut || ajustes.misCuentas.length) && !ajustes.prefMod) { ajustes.prefMod = 2; porSubir.add('__ajustes__'); }
+  guardarPorSubir();
+}
+
+function renderEstadoCompartir() {
+  const el = $('#estadoCompartir'); if (!el) return;
+  if (!ajustes.url) { el.textContent = ''; return; }
+  if (servidorSinCompartir) el.textContent = '⚠️ Para compartir tus clasificaciones entre PC y celular, actualiza el programa de Google (ver guía).';
+  else if (ajustes.compartido) el.textContent = porSubir.size ? `☁️ ${porSubir.size} cambio${porSubir.size === 1 ? '' : 's'} por subir a tu hoja de Google…` : '☁️ Clasificaciones guardadas en tu hoja de Google: el PC y el celular ven lo mismo.';
+  else el.textContent = '';
+}
+
 const fmt = n => ajustes.moneda + Math.round(n).toLocaleString('es-CL');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const fechaBonita = f => f ? new Date(f + 'T12:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : 'sin fecha';
@@ -294,11 +392,12 @@ $('#monto').addEventListener('input', actualizarSugerencia);
 $('#form').addEventListener('submit', e => {
   e.preventDefault();
   if (!catSel) { $('#hint').textContent = '⚠️ Elige un tipo de gasto.'; return; }
-  gastos.push({
+  const nuevo = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     desc: $('#desc').value.trim(), monto: Math.round(parseFloat($('#monto').value)),
     fecha: $('#fecha').value, cat: catSel, tipo: 'gasto', origen: 'manual',
-  });
+  };
+  gastos.push(nuevo); tocar(nuevo);
   save('gastos', gastos);
   $('#desc').value = ''; $('#monto').value = '';
   catSel = null; catManual = false; $('#hint').textContent = '✅ Gasto guardado.';
@@ -357,12 +456,20 @@ async function sincronizar(silencioso) {
   if (!ajustes.url || !ajustes.clave) { if (!silencioso) alert('Primero configura la conexión en Ajustes.'); return; }
   const est = $('#estadoSync'); est.textContent = '⏳ Sincronizando…'; $('#syncBtn').textContent = '⏳';
   try {
+    await subirCambios();
     const r = await fetch(ajustes.url + (ajustes.url.includes('?') ? '&' : '?') + 'clave=' + encodeURIComponent(ajustes.clave));
     const data = await r.json();
     if (!data.ok) throw new Error(data.error || 'Respuesta inválida');
     const n = procesarMovimientos(data.movimientos || []);
+    if (Array.isArray(data.clasificaciones)) {
+      servidorSinCompartir = false;
+      if (!ajustes.compartido) prepararPrimeraSubida();
+      aplicarClasificacionesRemotas(data.clasificaciones);
+      detectarInternos(); guardarTodo();
+      if (await subirCambios()) ajustes.compartido = true;
+    } else servidorSinCompartir = true;
     est.textContent = `✅ Conectado. ${n} movimiento${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'}.`;
-    ajustes.ultimaSync = new Date().toISOString(); save('ajustes', ajustes);
+    ajustes.ultimaSync = new Date().toISOString(); save('ajustes', ajustes); renderEstadoCompartir();
     renderTodo();
     if (!silencioso && n) document.querySelector('[data-tab=agregar]').click();
   } catch (err) {
@@ -415,14 +522,14 @@ $('#listaPendientes').addEventListener('click', e => {
   if (CATS[opcion]) {
     g.cat = opcion; g.tipo = 'gasto';
     if (recordar && texto) {
-      reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat: opcion });
-      gastos.filter(x => esPendiente(x) && x.desc.toLowerCase().includes(texto)).forEach(x => { x.cat = opcion; x.porRegla = true; });
+      reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat: opcion }); tocarReglas();
+      gastos.filter(x => esPendiente(x) && x.desc.toLowerCase().includes(texto)).forEach(x => { x.cat = opcion; x.porRegla = true; tocar(x); });
     }
   } else {
     g.tipo = opcion; g.cat = null; g.tipoManual = true;
-    if (opcion === 'interno') { agregarMiCuenta(g.destinoCuenta); if (g.destinoRut && !ajustes.miRut) ajustes.miRut = g.destinoRut; detectarInternos(); }
+    if (opcion === 'interno') { agregarMiCuenta(g.destinoCuenta); if (g.destinoRut && !ajustes.miRut) ajustes.miRut = g.destinoRut; tocarPreferencias(); detectarInternos(); }
   }
-  guardarTodo(); renderTodo();
+  tocar(g); guardarTodo(); renderTodo();
 });
 
 // ---------- Listas ----------
@@ -444,19 +551,19 @@ document.addEventListener('click', e => {
   if (nid) {
     const g = gastos.find(x => x.id === nid);
     const n = g && prompt(`¿Qué fue "${g.desc}" (${fmt(g.monto)})?`, g.nota || '');
-    if (n !== null && g) { if (n.trim()) g.nota = n.trim(); else delete g.nota; save('gastos', gastos); renderTodo(); }
+    if (n !== null && g) { if (n.trim()) g.nota = n.trim(); else delete g.nota; tocar(g); save('gastos', gastos); renderTodo(); }
   }
   if (id) {
     const g = gastos.find(x => x.id === id);
     if (g && confirm(`¿Eliminar "${g.desc}" (${fmt(g.monto)})?` + (g.origen === 'banco' ? '\n(No volverá a aparecer al sincronizar.)' : ''))) {
-      if (g.origen === 'banco') { g.tipo = 'ignorado'; g.cat = null; g.tipoManual = true; g.borrado = true; }
-      else gastos = gastos.filter(x => x.id !== id);
+      // Se marca como borrado (en vez de eliminarlo) para que el otro dispositivo también lo borre.
+      g.tipo = 'ignorado'; g.cat = null; g.tipoManual = true; g.borrado = true; tocar(g);
       save('gastos', gastos); renderTodo();
     }
   }
   if (rid) {
     const g = gastos.find(x => x.id === rid);
-    if (g) { g.cat = null; g.tipo = g.tipoMov === 'transferencia_entrada' ? 'ingreso' : 'gasto'; g.tipoManual = g.tipo !== 'gasto'; delete g.porRegla; save('gastos', gastos); renderTodo(); }
+    if (g) { g.cat = null; g.tipo = g.tipoMov === 'transferencia_entrada' ? 'ingreso' : 'gasto'; g.tipoManual = g.tipo !== 'gasto'; delete g.porRegla; tocar(g); save('gastos', gastos); renderTodo(); }
   }
 });
 
@@ -558,19 +665,19 @@ function renderAjustes() {
     moneda: $('#moneda').value || '$', umbral: +$('#umbral').value || 0, presupuesto: +$('#presupuesto').value || 0,
     miRut: $('#miRut').value.trim(), misCuentas: $('#misCuentas').value.split(/\n|,/).map(s => s.trim()).filter(Boolean),
   });
-  detectarInternos(); guardarTodo(); renderTodo();
+  tocarPreferencias(); detectarInternos(); guardarTodo(); renderTodo();
 }));
 $('#nuevaReglaCat').innerHTML = Object.entries(CATS).map(([k, c]) => `<option value="${k}">${c.emoji} ${c.nombre}</option>`).join('');
 $('#agregarRegla').onclick = () => {
   const texto = $('#nuevaReglaTexto').value.trim().toLowerCase(); if (!texto) return;
   const cat = $('#nuevaReglaCat').value;
-  reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat });
-  gastos.filter(g => esPendiente(g) && g.desc.toLowerCase().includes(texto)).forEach(g => { g.cat = cat; g.porRegla = true; });
+  reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat }); tocarReglas();
+  gastos.filter(g => esPendiente(g) && g.desc.toLowerCase().includes(texto)).forEach(g => { g.cat = cat; g.porRegla = true; tocar(g); });
   $('#nuevaReglaTexto').value = ''; guardarTodo(); renderTodo();
 };
 $('#listaReglas').addEventListener('click', e => {
   const i = e.target.dataset.regla; if (i === undefined) return;
-  reglas.splice(+i, 1); save('reglas', reglas); renderTodo();
+  reglas.splice(+i, 1); tocarReglas(); save('reglas', reglas); renderTodo();
 });
 
 function descargar(nombre, contenido, tipo) {
@@ -585,7 +692,7 @@ $('#exportCsv').onclick = () => {
   descargar(`gastos-${hoy()}.csv`, csv, 'text/csv');
 };
 $('#exportJson').onclick = () => {
-  const { clave, ...sinClave } = ajustes;
+  const { clave, compartido, reglasMod, prefMod, ...sinClave } = ajustes;
   descargar(`respaldo-gastos-${hoy()}.json`, JSON.stringify({ gastos, reglas, ajustes: sinClave }, null, 2), 'application/json');
 };
 $('#importBtn').onclick = () => $('#importFile').click();
@@ -599,24 +706,27 @@ $('#importFile').onchange = async e => {
     const CAMPOS = ['cat', 'tipo', 'nota', 'tipoManual', 'borrado', 'porRegla', 'pareja'];
     for (const r of validos) {
       const actual = porId.get(r.id);
-      if (!actual) { gastos.push(r); nuevos++; continue; }
+      if (!actual) { gastos.push(r); tocar(r); nuevos++; continue; }
       // El respaldo manda, salvo que ahí siga sin clasificar y aquí ya esté clasificado.
       if (esPendiente(r) && !r.nota && !esPendiente(actual)) continue;
       const antes = JSON.stringify(CAMPOS.map(c => actual[c]));
       CAMPOS.forEach(c => { if (r[c] === undefined) delete actual[c]; else actual[c] = r[c]; });
-      if (JSON.stringify(CAMPOS.map(c => actual[c])) !== antes) actualizados++;
+      if (JSON.stringify(CAMPOS.map(c => actual[c])) !== antes) { actualizados++; tocar(actual); }
     }
     (data.reglas || []).forEach(r => {
       if (!r.texto || !CATS[r.cat]) return;
       reglas = reglas.filter(x => x.texto !== r.texto); reglas.push({ texto: r.texto, cat: r.cat });
     });
+    if ((data.reglas || []).length) tocarReglas();
     if (data.ajustes) {
       const a = data.ajustes;
       const cuentas = [...ajustes.misCuentas, ...(a.misCuentas || [])];
       ajustes = Object.assign(ajustes, a, {
         clave: ajustes.clave, url: ajustes.url || a.url || '', miRut: ajustes.miRut || a.miRut || '',
         misCuentas: cuentas.filter((c, i) => cuentas.findIndex(x => digitos(x) === digitos(c)) === i),
+        compartido: ajustes.compartido, reglasMod: ajustes.reglasMod, prefMod: ajustes.prefMod,
       });
+      tocarPreferencias();
     }
     // Lo que sigue pendiente puede quedar resuelto por las reglas recién restauradas.
     gastos.filter(g => esPendiente(g) && g.origen === 'banco').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
@@ -645,9 +755,14 @@ $('#catHist').innerHTML = '<option value="">Todos los gastos</option>' +
 $('#mesResumen').addEventListener('input', renderResumen);
 $('#fecha').value = hoy(); $('#mesResumen').value = mesActual(); $('#mesHist').value = mesActual();
 
-function renderTodo() { renderCats(); renderPendientes(); renderUltimos(); renderHistorial(); renderResumen(); renderAjustes(); }
+function renderTodo() { renderCats(); renderPendientes(); renderUltimos(); renderHistorial(); renderResumen(); renderAjustes(); renderEstadoCompartir(); }
 renderTodo();
 if (ajustes.url && ajustes.clave) sincronizar(true);
+// Al volver a la app (desde otra app o pestaña), traer lo que hiciste en el otro dispositivo.
+let ultimaVuelta = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ajustes.url && ajustes.clave && Date.now() - ultimaVuelta > 10000) { ultimaVuelta = Date.now(); sincronizar(true); }
+});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>

@@ -92,6 +92,21 @@ Desde ahora, cada vez que abras la app (o toques 🔄) traerá los movimientos n
   **"Recordar"**, la próxima vez lo clasifica sola.
 - **↔️ Entre mis cuentas:** las transferencias entre tus propias cuentas se detectan solas y **no cuentan como gasto**.
 - **💰 Ingresos:** las transferencias que recibes de otras personas se muestran aparte.
+- **☁️ PC y celular sincronizados:** lo que clasificas se guarda en la hoja **Clasificaciones** de tu Google Sheet.
+  Si abres la app en otro dispositivo (con la misma URL y clave), verás lo mismo.
+
+---
+
+## Actualizar el programa de Google (cuando haya una versión nueva)
+
+1. Abre tu hoja → **Extensiones → Apps Script** (si falla, usa una ventana de incógnito con una sola cuenta).
+2. Borra todo el código (**Ctrl + A** y suprimir).
+3. Copia el código nuevo desde
+   [`apps-script/Codigo.gs`](https://raw.githubusercontent.com/angelssamaz-pixel/Gastos-hormiga/main/apps-script/Codigo.gs)
+   y pégalo. Haz clic en **💾 Guardar**.
+4. **Implementar → Administrar implementaciones → ✏️ → Versión: Nueva versión → Implementar.**
+
+La URL y la clave **no cambian**: no hay que tocar MacroDroid ni la app.
 
 ---
 
@@ -108,5 +123,5 @@ Igual se guarda en la hoja (como "no reconocido") y la app te lo muestra para cl
 Avísame con un ejemplo y se ajusta el lector.
 
 **¿Dónde quedan mis clasificaciones?**
-Los movimientos del banco quedan en tu Google Sheet. Las categorías que eliges quedan en el navegador
-de tu celular: descarga un respaldo de vez en cuando desde **Ajustes → Tus datos**.
+En tu Google Sheet: los movimientos en la hoja **Movimientos** y lo que organizas en la hoja **Clasificaciones**.
+Así el PC y el celular ven lo mismo. Igual conviene descargar un respaldo de vez en cuando desde **Ajustes → Tus datos**.

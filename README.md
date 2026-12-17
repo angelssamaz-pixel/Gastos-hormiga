@@ -20,6 +20,7 @@ App sencilla para registrar tus compras y separarlas por tipo de gasto:
 - **Conexión con tus bancos (Santander y BancoEstado, Chile):** lee automáticamente las notificaciones
   del celular (vía MacroDroid) y los correos de Gmail, los deja en una bandeja **📥 Por clasificar**,
   aprende reglas por comercio y detecta solas las **transferencias entre tus propias cuentas**.
+- **PC y celular sincronizados:** las clasificaciones, notas y reglas se guardan en tu Google Sheet.
   Instalación paso a paso: [docs/INSTALACION.md](docs/INSTALACION.md).
 
 ## Cómo usarla
@@ -40,5 +41,6 @@ Es un solo archivo (`index.html`), no necesita instalación ni servidor:
 | `apps-script/Codigo.gs` | Programa para Google Sheets que recibe notificaciones y lee correos de los bancos |
 | `docs/INSTALACION.md` | Guía para conectar tus bancos |
 | `tests/parser.test.js` | Pruebas del lector de mensajes bancarios (`node tests/parser.test.js`) |
+| `tests/apps-script.test.js` | Pruebas del programa de Google con una simulación (`node tests/apps-script.test.js`) |
 
 > Los datos se guardan solo en el navegador del dispositivo donde la uses. Descarga un respaldo de vez en cuando desde **Ajustes**.
