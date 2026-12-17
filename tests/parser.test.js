@@ -81,6 +81,12 @@ for (const c of casos) {
   } catch (e) { console.log('✘', c.nombre, '→', e.message); console.log(m); }
 }
 assert.strictEqual(parsearMovimiento('Aprovecha nuestras ofertas de verano', 'Santander', 'notificacion'), null);
+// Publicidad con montos: no debe guardarse
+assert.strictEqual(parsearMovimiento('Tips para tu salud financiera. Cuenta Corriente Persona Banco Santander. Ahorra hasta $40.000 al año revisando tus suscripciones.', 'Santander', 'correo'), null);
+assert.strictEqual(parsearMovimiento('Cyber: compra en 6 cuotas sin interés y ahorra $40.000. Participa en el sorteo.', 'Santander', 'correo'), null);
+// Formato desconocido pero con frase de movimiento real: sí se guarda
+assert.ok(parsearMovimiento('Se ha realizado un cargo en tu cuenta por $12.000 el 05/12/2026', 'Santander', 'correo'));
+console.log('✔ Publicidad descartada y movimientos desconocidos conservados');
 assert.strictEqual(detectarBanco('notificaciones@correo.bancoestado.cl'), 'BancoEstado');
 assert.strictEqual(detectarBanco('Santander CL'), 'Santander');
 console.log(`\n${ok}/${casos.length} casos correctos`);

@@ -271,7 +271,14 @@ function parsearMovimiento(textoOriginal, banco, fuente) {
   return mov;
 }
 
+// Frases que indican un movimiento real (compra, transferencia, cargo, abono…).
+const FRASES_MOVIMIENTO = /(se ha realizado|se realiz[oó]|has realizado|realizaste|has recibido|recibiste|te transfiri|compra (aprobada|realizada)|transferencia (realizada|recibida|exitosa)|comprobante de|cargo (en|a) tu|abono (en|a) tu|giro (en|de)|pago (realizado|exitoso|aprobado))/i;
+// Palabras típicas de publicidad y boletines del banco.
+const FRASES_PUBLICIDAD = /(tips?\b|consejos?|salud financiera|promoci[oó]n|oferta|descuento|beneficio|sorteo|concurso|gana\b|participa|cyber|black friday|cuotas sin inter[eé]s|aprovecha|newsletter|bolet[ií]n|desuscrib|dejar de recibir)/i;
+
 function generico_(texto) {
+  // Un mensaje desconocido solo se guarda si parece un movimiento real y no una publicidad.
+  if (!FRASES_MOVIMIENTO.test(texto) || FRASES_PUBLICIDAD.test(texto)) return null;
   const montoM = texto.match(/\$ ?(\d{1,3}(?:\.\d{3})+|\d+)/);
   if (!montoM) return null;
   const f = texto.match(/(\d{2})[\/-](\d{2})[\/-](\d{4})/);
