@@ -16,6 +16,9 @@ const post = (parametros, cuerpo) => JSON.parse(gs.doPost({
 assert.strictEqual(get({ clave: 'mala' }).ok, false);
 assert.strictEqual(post({ clave: 'mala', texto: 'x' }).ok, false);
 
+// Clave con espacios accidentales: se acepta
+assert.strictEqual(get({ clave: ' ' + clave + ' \n' }).ok, true);
+
 // Notificación de MacroDroid (parámetros en la URL)
 const notif = { clave, app: 'Santander', titulo: 'Santander', texto: 'El 27-11-2026 19:17 se realizó una compra con tu Tarjeta de Débito terminada en 1234 en MERPAGO*MITERRUNO Las Condes CL por $3.400.' };
 assert.strictEqual(post(notif).guardado, 'nuevo');

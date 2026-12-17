@@ -227,7 +227,8 @@ function leerParametros_(e) {
 
 function claveValida_(c) {
   const clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
-  return !!clave && c === clave;
+  // Se ignoran espacios o saltos de línea accidentales al copiar y pegar la clave.
+  return !!clave && String(c || '').trim() === clave;
 }
 
 function json_(obj) {
