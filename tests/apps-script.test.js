@@ -16,6 +16,9 @@ const post = (parametros, cuerpo) => JSON.parse(gs.doPost({
 assert.strictEqual(get({ clave: 'mala' }).ok, false);
 assert.strictEqual(post({ clave: 'mala', texto: 'x' }).ok, false);
 
+// Nombre de parámetro con espacio o mayúscula: se acepta
+assert.strictEqual(post({ 'Clave ': clave, app: 'Santander', texto: 'hola' }).guardado, 'descartado');
+
 // Clave con espacios accidentales: se acepta
 assert.strictEqual(get({ clave: ' ' + clave + ' \n' }).ok, true);
 
@@ -25,8 +28,8 @@ assert.strictEqual(post(notif).guardado, 'nuevo');
 assert.strictEqual(post(notif).guardado, 'repetido');
 // Publicidad: se ignora
 assert.strictEqual(post({ clave, app: 'Santander', titulo: 'Tips', texto: 'Tips para tu salud financiera: ahorra $40.000' }).guardado, 'descartado');
-assert.strictEqual(hojas.Descartados.filas.length, 2);
-assert.match(hojas.Descartados.filas[1][3], /salud financiera/);
+assert.strictEqual(hojas.Descartados.filas.length, 3);
+assert.match(hojas.Descartados.filas[2][3], /salud financiera/);
 
 let r = get({ clave });
 assert.strictEqual(r.movimientos.length, 1);

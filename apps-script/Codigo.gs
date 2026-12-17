@@ -47,14 +47,30 @@ function configurar() {
 
 function doPost(e) {
   const p = leerParametros_(e);
-  if (!claveValida_(p.clave)) return json_({ ok: false, error: 'Clave incorrecta' });
+  if (!claveValida_(p.clave)) {
+    console.log('Envío rechazado: clave incorrecta o vacía. Parámetros recibidos: ' + Object.keys(p).join(', '));
+    return json_({ ok: false, error: 'Clave incorrecta' });
+  }
   if (p.accion === 'guardar') return json_({ ok: true, guardados: guardarClasificaciones_(p.registros || []) });
 
   const texto = [p.titulo, p.texto].filter(Boolean).join('. ');
-  const banco = detectarBanco(p.app || texto);
-  const mov = parsearMovimiento(texto, banco, 'notificacion');
-  if (!mov) { anotarDescartado_('notificacion', p.app, texto); return json_({ ok: true, guardado: 'descartado' }); }
-  return json_({ ok: true, guardado: guardar_(mov), movimiento: mov });
+  console.log('Notificación recibida. app="' + (p.app || '') + '", título="' + (p.titulo || '') + '", largo del texto=' + String(p.texto || '').length);
+  try {
+    const banco = detectarBanco(p.app || texto);
+    const mov = parsearMovimiento(texto, banco, 'notificacion');
+    if (!mov) {
+      anotarDescartado_('notificacion', p.app, texto);
+      console.log('Resultado: descartado (no parece un movimiento). Ver pestaña Descartados.');
+      return json_({ ok: true, guardado: 'descartado' });
+    }
+    const resultado = guardar_(mov);
+    console.log('Resultado: ' + resultado + ' — ' + mov.tipo + ' $' + mov.monto + ' (' + mov.banco + ')');
+    return json_({ ok: true, guardado: resultado, movimiento: mov });
+  } catch (err) {
+    console.error('Error al guardar: ' + err);
+    anotarDescartado_('error', p.app, 'ERROR: ' + err + ' | ' + texto);
+    return json_({ ok: false, error: String(err) });
+  }
 }
 
 /* =================== 3. Entregar movimientos a la app =================== */
@@ -218,7 +234,9 @@ function hoja_() {
 }
 
 function leerParametros_(e) {
-  const p = Object.assign({}, (e && e.parameter) || {});
+  // Nombres de parámetros sin espacios ni mayúsculas (por si en MacroDroid quedó "Clave " en vez de "clave").
+  const p = {};
+  Object.entries((e && e.parameter) || {}).forEach(([k, v]) => { p[String(k).trim().toLowerCase()] = v; });
   if (e && e.postData && (/json/.test(e.postData.type) || /^\s*\{/.test(e.postData.contents || ''))) {
     try { Object.assign(p, JSON.parse(e.postData.contents)); } catch (_) { /* ignorar */ }
   }
