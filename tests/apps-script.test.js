@@ -21,7 +21,9 @@ const notif = { clave, app: 'Santander', titulo: 'Santander', texto: 'El 27-11-2
 assert.strictEqual(post(notif).guardado, 'nuevo');
 assert.strictEqual(post(notif).guardado, 'repetido');
 // Publicidad: se ignora
-assert.match(post({ clave, app: 'Santander', titulo: 'Tips', texto: 'Tips para tu salud financiera: ahorra $40.000' }).guardado, /ignorado/);
+assert.strictEqual(post({ clave, app: 'Santander', titulo: 'Tips', texto: 'Tips para tu salud financiera: ahorra $40.000' }).guardado, 'descartado');
+assert.strictEqual(hojas.Descartados.filas.length, 2);
+assert.match(hojas.Descartados.filas[1][3], /salud financiera/);
 
 let r = get({ clave });
 assert.strictEqual(r.movimientos.length, 1);

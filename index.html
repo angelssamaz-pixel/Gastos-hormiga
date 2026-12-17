@@ -490,21 +490,23 @@ function renderPendientes() {
   $('#badge').classList.toggle('hidden', !l.length); $('#badge').textContent = l.length;
   $('#listaPendientes').innerHTML = l.map(g => {
     const esTransf = /transferencia/.test(g.tipoMov || '');
-    const generico = /^(mercado ?libre|mercado ?pago)/i.test(g.desc);
+    const sinDestino = /no indica a qui[eé]n/i.test(g.desc);
+    const generico = sinDestino || /^(mercado ?libre|mercado ?pago)/i.test(g.desc);
     const sugerida = generico ? '' : (g.destinoNombre || g.desc).toLowerCase();
     return `<div class="pend" data-id="${g.id}">
       <div class="top"><div class="desc"><div>${esc(g.desc)}</div>
         <small>${esc(g.banco || '')} · ${fechaBonita(g.fecha)}${g.hora ? ' ' + esc(g.hora.slice(0, 5)) : ''}${g.medio ? ' · ' + esc(g.medio) : ''}${g.intermediario && !generico ? ' · vía ' + esc(g.intermediario) : ''}</small>
-        ${generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
+        ${sinDestino ? `<div class="nota">El banco no dice a quién: anota para qué fue (ej. Movistar, arriendo).</div>`
+          : generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
         ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
       </div><span class="amt">${fmt(g.monto)}</span></div>
-      <input class="nota-input" placeholder="${generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
+      <input class="nota-input" placeholder="${sinDestino ? '📝 ¿Para qué fue? Ej. Movistar, arriendo…' : generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
       <div class="ops">
         ${Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
         ${esTransf ? '<button data-clasificar="interno">↔️ Entre mis cuentas</button>' : ''}
         <button data-clasificar="ignorado">🚫 No es gasto</button>
       </div>
-      ${generico ? `<div class="ayuda">Cada compra aquí es distinta, así que no se crea regla: siempre te preguntará.</div>`
+      ${generico ? `<div class="ayuda">Cada ${sinDestino ? 'transferencia' : 'compra'} aquí es distinta, así que no se crea regla: siempre te preguntará.</div>`
         : `<label class="recordar"><input type="checkbox" ${sugerida ? 'checked' : ''}> Regla: clasificar igual cuando el banco diga
         <input type="text" value="${esc(sugerida)}"></label>`}
     </div>`;

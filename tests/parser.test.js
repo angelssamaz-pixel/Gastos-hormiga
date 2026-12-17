@@ -62,6 +62,12 @@ Nota: este e-mail es generado de manera automática.`,
     esperado: { tipo: 'compra', monto: 3400, fecha: '2026-11-27', hora: '19:17', descripcion: 'MITERRUNO Las Condes', intermediario: 'Mercado Pago', medio: 'Tarjeta de Débito', reconocido: true },
   },
   {
+    nombre: 'Santander — transferencia enviada (notificación)',
+    texto: 'Santander. El 17-12-2026 14:18:39 se realizó una Transferencia desde tu cuenta 000012345678 por $ 11.426.',
+    banco: 'Santander', fuente: 'notificacion',
+    esperado: { tipo: 'transferencia_salida', monto: 11426, fecha: '2026-12-17', hora: '14:18:39', reconocido: true },
+  },
+  {
     nombre: 'Formato desconocido con monto (queda para revisar)',
     texto: 'Compra aprobada por $4.500 en CAFETERIA EL GRANO el 26/11/2026',
     banco: 'Santander', fuente: 'notificacion',

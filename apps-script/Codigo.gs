@@ -14,6 +14,7 @@
 const CONFIG = {
   HOJA: 'Movimientos',
   HOJA_CLASIFICACIONES: 'Clasificaciones',
+  HOJA_DESCARTADOS: 'Descartados',
   REVISAR_CORREOS: true,          // pon false si solo quieres usar las notificaciones
   REMITENTES: ['mensajeria@santander.cl', 'notificaciones@correo.bancoestado.cl'],
   ETIQUETA: 'gastos-hormiga-procesado',
@@ -52,7 +53,7 @@ function doPost(e) {
   const texto = [p.titulo, p.texto].filter(Boolean).join('. ');
   const banco = detectarBanco(p.app || texto);
   const mov = parsearMovimiento(texto, banco, 'notificacion');
-  if (!mov) return json_({ ok: true, guardado: 'ignorado (sin monto)' });
+  if (!mov) { anotarDescartado_('notificacion', p.app, texto); return json_({ ok: true, guardado: 'descartado' }); }
   return json_({ ok: true, guardado: guardar_(mov), movimiento: mov });
 }
 
@@ -146,7 +147,7 @@ function revisarCorreos() {
     hilo.getMessages().forEach(msg => {
       const texto = msg.getSubject() + '. ' + msg.getPlainBody();
       const mov = parsearMovimiento(texto, detectarBanco(msg.getFrom()), 'correo');
-      if (!mov) return;
+      if (!mov) { if (/\$/.test(texto)) anotarDescartado_('correo', msg.getFrom(), msg.getSubject()); return; }
       if (!mov.fecha) mov.fecha = Utilities.formatDate(msg.getDate(), 'America/Santiago', 'yyyy-MM-dd');
       mov.clave += '|' + msg.getId();
       guardar_(mov);
@@ -193,6 +194,16 @@ function guardar_(mov) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Mensajes que no se guardaron como movimiento (publicidad, avisos sin monto…), para poder revisarlos.
+function anotarDescartado_(fuente, origen, texto) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let h = ss.getSheetByName(CONFIG.HOJA_DESCARTADOS);
+    if (!h) { h = ss.insertSheet(CONFIG.HOJA_DESCARTADOS); h.appendRow(['recibido', 'fuente', 'origen', 'texto']); h.setFrozenRows(1); }
+    h.appendRow([new Date(), fuente, String(origen || ''), String(texto || '').slice(0, 500)]);
+  } catch (_) { /* nunca debe impedir lo demás */ }
 }
 
 function hoja_() {
@@ -291,6 +302,14 @@ const MOLDES = [
       tipo: 'transferencia_entrada', monto: monto_(m[6]), descripcion: 'Transferencia recibida',
       fecha: fecha_(m[1], m[2], m[3]), hora: m[4], medio: 'Transferencia',
       destino: { cuenta: m[5], banco: 'Santander' },
+    }),
+  },
+  { // Santander — transferencia enviada (notificación). Ej: "El 17-12-2026 14:18:39 se realizó una Transferencia desde tu cuenta 000012345678 por $ 11.426."
+    // Santander no dice a quién: puede ser un pago (cuentas, botón de pago) o una transferencia a otra persona.
+    re: /El (\d{2})-(\d{2})-(\d{4}) (\d{1,2}:\d{2}(?::\d{2})?) se realiz[oó] una Transferencia desde tu cuenta (\d+) por \$ ?([\d.]+)/i,
+    armar: m => ({
+      tipo: 'transferencia_salida', monto: monto_(m[6]), descripcion: 'Transferencia enviada (Santander no indica a quién)',
+      fecha: fecha_(m[1], m[2], m[3]), hora: m[4], medio: 'Transferencia', origenCuenta: m[5],
     }),
   },
   { // Santander — compra con tarjeta (notificación). Ej: "El 27-11-2026 19:17 se realizó una compra con tu Tarjeta de Débito terminada en 1234 en MERPAGO*COMERCIO Las Condes CL por $3.400."
