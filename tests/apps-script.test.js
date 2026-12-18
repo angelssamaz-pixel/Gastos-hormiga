@@ -65,4 +65,19 @@ gs.probar();
 assert.strictEqual(hojas.Movimientos.filas.length, antes + 1);
 assert.match(hojas.Movimientos.filas.at(-1).join(' '), /PRUEBA GASTOS HORMIGA/);
 console.log('✔ Función probar() agrega una compra de prueba');
+
+// La notificación (sin nombre) se completa con el nombre del correo que llega después
+post({ clave, app: 'Santander CL', titulo: 'Santander', texto: 'El 16-12-2026 10:00:00 se realizó una Transferencia desde tu cuenta 000012345678 por $ 154.000.' });
+const correo = 'Comprobante de transferencia. Te enviamos el detalle de la transferencia realizada el 16/12/2026. Monto transferido $ 154.000 Datos de destino Nombre Academia de Ingles RUT 76.543.210-K Banco Banco de Chile Tipo de cuenta Cuenta Corriente Nº de cuenta 0-000-98-76543-2 Infórmese sobre la garantía estatal de los depósitos en su banco';
+global.GmailApp = {
+  getUserLabelByName: () => null, createLabel: () => ({}),
+  search: () => [{ addLabel() {}, getMessages: () => [{ getSubject: () => 'Comprobante', getPlainBody: () => correo, getFrom: () => 'mensajeria@santander.cl', getId: () => 'm1', getDate: () => new Date() }] }],
+};
+gs.revisarCorreos();
+const visibles = get({ clave }).movimientos.filter(m => m.monto === 154000);
+assert.strictEqual(visibles.length, 1, 'el pago debe aparecer una sola vez');
+assert.strictEqual(visibles[0].tipo, 'transferencia_salida');
+assert.strictEqual(visibles[0].descripcion, 'Transferencia a Academia de Ingles');
+assert.strictEqual(visibles[0].destino_nombre, 'Academia de Ingles');
+console.log('✔ Notificación + correo del mismo pago: una sola vez, con el nombre del destinatario');
 console.log('\nTodo correcto');

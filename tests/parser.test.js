@@ -68,6 +68,18 @@ Nota: este e-mail es generado de manera automática.`,
     esperado: { tipo: 'transferencia_salida', monto: 11426, fecha: '2026-12-17', hora: '14:18:39', reconocido: true },
   },
   {
+    nombre: 'Santander — comprobante con dos puntos y texto legal (correo)',
+    texto: 'Comprobante de transferencia. Comprobante Transferencia de fondos Estimado(a) NOMBRE: Te enviamos el detalle de la transferencia realizada el 17/12/2026. Monto transferido: $ 154.000 Datos de origen Tipo de cuenta: Cuenta Corriente Nº de cuenta: 0-000-12-34567-8 Datos de destino Nombre: Academia de Ingles RUT: 76.543.210-K Banco: Banco de Chile Tipo de cuenta: Cuenta Corriente Nº de cuenta: 0-000-98-76543-2 Infórmese sobre la garantía estatal de los depósitos en su banco o en www.cmfchile.cl',
+    banco: 'Santander', fuente: 'correo',
+    esperado: { tipo: 'transferencia_salida', monto: 154000, fecha: '2026-12-17', descripcion: 'Transferencia a Academia de Ingles', reconocido: true, destino: { nombre: 'Academia de Ingles', rut: '76.543.210-K', banco: 'Banco de Chile', cuenta: '0-000-98-76543-2' } },
+  },
+  {
+    nombre: 'Genérico: "depósito" en texto legal no la vuelve entrada',
+    texto: 'Se realizó una transferencia por $ 20.000 el 15/12/2026. Infórmese sobre la garantía estatal de los depósitos en su banco',
+    banco: 'Santander', fuente: 'correo',
+    esperado: { tipo: 'transferencia_salida', monto: 20000, reconocido: false },
+  },
+  {
     nombre: 'Formato desconocido con monto (queda para revisar)',
     texto: 'Compra aprobada por $4.500 en CAFETERIA EL GRANO el 26/11/2026',
     banco: 'Santander', fuente: 'notificacion',

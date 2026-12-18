@@ -210,6 +210,13 @@ function guardar_(mov) {
       textoFecha_(f[col('fecha')]) === mov.fecha && Number(f[col('monto')]) === mov.monto);
 
     const d = mov.destino || {};
+    // Si el gemelo (p. ej. la notificación) no sabía a quién fue y este (el correo) sí, se completa el gemelo.
+    if (gemelo && d.nombre && !gemelo[col('destino_nombre')]) {
+      const fila = filas.indexOf(gemelo) + 2;
+      const poner = (c, v) => { if (v) h.getRange(fila, col(c) + 1, 1, 1).setValues([[/^[\d\-:/.]+$/.test(v) ? "'" + v : v]]); };
+      poner('descripcion', mov.descripcion); poner('destino_nombre', d.nombre); poner('destino_rut', d.rut);
+      poner('destino_banco', d.banco); poner('destino_cuenta', d.cuenta);
+    }
     const valores = {
       id, recibido: new Date(), fuente: mov.fuente, banco: mov.banco, tipo: mov.tipo,
       fecha: mov.fecha, hora: mov.hora, monto: mov.monto, descripcion: mov.descripcion,
@@ -358,19 +365,34 @@ const MOLDES = [
       };
     },
   },
-  { // Santander — comprobante de transferencia (correo)
-    re: /transferencia realizada el (\d{2})\/(\d{2})\/(\d{4}).*?Monto transferido \$ ?([\d.]+).*?Datos de destino Nombre (.+?) RUT ([\dkK.\-]+) Banco (.+?) Tipo de cuenta (.+?) N\S* de cuenta ([\d\-]+)/i,
-    armar: m => ({
-      tipo: 'transferencia_salida', monto: monto_(m[4]), descripcion: 'Transferencia a ' + m[5],
-      fecha: fecha_(m[1], m[2], m[3]), hora: '', medio: 'Transferencia',
-      destino: { nombre: m[5], rut: m[6], banco: m[7], tipoCuenta: m[8], cuenta: m[9] },
-    }),
+  { // Santander — comprobante de transferencia (correo). Tolera etiquetas con o sin ":" y en distinto orden.
+    re: /transferencia realizada el (\d{2})\/(\d{2})\/(\d{4}).*?Monto transferido:? \$ ?([\d.]+)/i,
+    armar: m => {
+      const destino = (m.input.split(/Datos de destino:?/i)[1] || '');
+      const campo = re => { const x = destino.match(re); return x ? x[1].trim() : ''; };
+      const FIN = '(?= RUT\\b| Banco\\b| Tipo de cuenta| N\\S* de cuenta| E-?mail|$)';
+      const nombre = campo(new RegExp('Nombre:? (.+?)' + FIN, 'i'));
+      return {
+        tipo: 'transferencia_salida', monto: monto_(m[4]),
+        descripcion: nombre ? 'Transferencia a ' + nombre : 'Transferencia enviada',
+        fecha: fecha_(m[1], m[2], m[3]), hora: '', medio: 'Transferencia',
+        destino: {
+          nombre, rut: campo(/RUT:? ([\dkK.\-]+)/i),
+          banco: campo(new RegExp('Banco:? (.+?)' + FIN, 'i')),
+          tipoCuenta: campo(new RegExp('Tipo de cuenta:? (.+?)' + FIN, 'i')),
+          cuenta: campo(/N\S* de cuenta:? ([\d\-]+)/i),
+        },
+      };
+    },
   },
 ];
 
 /** Convierte el texto de una notificación o correo en un movimiento. Devuelve null si no hay monto. */
 function parsearMovimiento(textoOriginal, banco, fuente) {
-  const texto = normalizar_(textoOriginal);
+  // Se quita el texto legal del final de los correos (habla de "depósitos" y confundía al lector).
+  const texto = normalizar_(textoOriginal)
+    .replace(/Inf[oó]rmese sobre (la garant[ií]a estatal|las entidades autorizadas).*$/i, '')
+    .replace(/Antes de imprimir este correo.*$/i, '').trim();
   let mov = null;
   for (const molde of MOLDES) {
     const m = texto.match(molde.re);
@@ -402,8 +424,10 @@ function generico_(texto) {
   const h = texto.match(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b/);
   let tipo = 'otro';
   if (/transferencia/i.test(texto)) {
-    tipo = /hacia tu cuenta|recibiste|has recibido|te transfiri|abono|dep[oó]sito/i.test(texto)
-      ? 'transferencia_entrada' : 'transferencia_salida';
+    // Ante la duda, salida (queda como gasto por clasificar, nunca como ingreso falso).
+    const salida = /desde tu cuenta|has realizado|realizaste|transferiste|enviaste|transferencia realizada|monto transferido|datos de destino/i.test(texto);
+    const entrada = /hacia tu cuenta|has recibido|recibiste|te transfiri|transferencia recibida|abono en tu cuenta/i.test(texto);
+    tipo = entrada && !salida ? 'transferencia_entrada' : 'transferencia_salida';
   } else if (/compra|pago|cargo|giro/i.test(texto)) {
     tipo = 'compra';
   }
@@ -423,4 +447,4 @@ function monto_(s) { return parseInt(String(s).replace(/\D/g, ''), 10) || 0; }
 function fecha_(d, m, y) { return y + '-' + m + '-' + d; }
 
 /* Exportar para pruebas en Node (no afecta a Google Apps Script). */
-if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio, doGet, doPost, configurar, probar };
+if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio, doGet, doPost, configurar, probar, revisarCorreos };

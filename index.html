@@ -422,7 +422,15 @@ function procesarMovimientos(movs) {
   const existentes = new Set(gastos.map(g => g.bancoId).filter(Boolean));
   movs.filter(m => m.tipo === 'transferencia_entrada').forEach(m => agregarMiCuenta(m.destino_cuenta));
   for (const m of movs) {
-    if (existentes.has(m.id)) continue;
+    if (existentes.has(m.id)) {
+      // Si Google completó el movimiento (p. ej. el nombre del destinatario llegó después por correo), se actualiza.
+      const g = gastos.find(x => x.bancoId === m.id);
+      if (g && m.descripcion && g.desc !== m.descripcion) {
+        Object.assign(g, { desc: m.descripcion, destinoNombre: m.destino_nombre, destinoRut: m.destino_rut, destinoCuenta: m.destino_cuenta });
+        if (esPendiente(g) && g.tipoMov !== 'transferencia_entrada') { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } }
+      }
+      continue;
+    }
     const g = {
       id: 'b' + m.id, bancoId: m.id, origen: 'banco', fuente: m.fuente, banco: m.banco,
       desc: m.descripcion || 'Movimiento', monto: Number(m.monto), fecha: m.fecha, hora: m.hora,
@@ -501,11 +509,11 @@ function renderPendientes() {
           : generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
         ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
       </div><span class="amt">${fmt(g.monto)}</span></div>
-      ${esEntrada ? `<div class="nota">Dinero que ENTRÓ a tu cuenta. ¿Te lo mandó otra persona o lo pasaste tú desde otra cuenta tuya?</div>` : ''}
+      ${esEntrada ? `<div class="nota">Dinero que ENTRÓ a tu cuenta. ¿Te lo mandó otra persona o lo pasaste tú desde otra cuenta tuya? Si en realidad fue un pago tuyo, elige su categoría.</div>` : ''}
       <input class="nota-input" placeholder="${esEntrada ? '📝 Nota (opcional). Ej. sueldo, devolución…' : sinDestino ? '📝 ¿Para qué fue? Ej. Movistar, arriendo…' : generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
       <div class="ops">
-        ${esEntrada ? '<button data-clasificar="ingreso">💰 Es un ingreso</button>'
-          : Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
+        ${esEntrada ? '<button data-clasificar="ingreso">💰 Es un ingreso</button>' : ''}
+        ${Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
         ${esTransf ? '<button data-clasificar="interno">↔️ Entre mis cuentas</button>' : ''}
         <button data-clasificar="ignorado">🚫 ${esEntrada ? 'No contar' : 'No es gasto'}</button>
       </div>
