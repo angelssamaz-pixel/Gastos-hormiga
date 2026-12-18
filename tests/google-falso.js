@@ -28,6 +28,7 @@ function instalar(globalObj = global) {
   const props = {};
   globalObj.SpreadsheetApp = {
     getActiveSpreadsheet: () => ({
+      getName: () => 'Gastos Hormiga',
       getSheetByName: n => hojas[n] || null,
       insertSheet: n => (hojas[n] = new HojaFalsa()),
     }),
@@ -38,13 +39,13 @@ function instalar(globalObj = global) {
   globalObj.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
   globalObj.ContentService = {
     MimeType: { JSON: 'json' },
-    createTextOutput: texto => ({ texto, setMimeType() { return this; } }),
+    createTextOutput: texto => ({ texto, setMimeType() { return this; }, getContent() { return texto; } }),
   };
   globalObj.Utilities = {
     getUuid: () => crypto.randomUUID(),
     DigestAlgorithm: { SHA_256: 'sha256' },
     computeDigest: (_, s) => [...crypto.createHash('sha256').update(s).digest()].map(b => (b > 127 ? b - 256 : b)),
-    formatDate: d => d.toISOString(),
+    formatDate: (d, _tz, formato) => formato === 'dd-MM-yyyy HH:mm:ss' ? '17-12-2026 15:00:00' : d.toISOString(),
   };
   globalObj.ScriptApp = { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) };
   globalObj.Logger = { log() {} };

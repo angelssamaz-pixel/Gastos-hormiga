@@ -43,6 +43,23 @@ function configurar() {
   Logger.log('Cópiala: la necesitarás en MacroDroid y en la app.');
 }
 
+/* =================== 1b. Prueba (ejecutar desde el editor) =================== *
+ * Simula una notificación de compra de $1.234, como si la enviara MacroDroid.
+ * Si aparece una fila nueva al final de "Movimientos", la hoja y el programa funcionan bien.
+ */
+function probar() {
+  const clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
+  if (!clave) { Logger.log('❌ No hay clave: ejecuta primero la función configurar.'); return; }
+  const ahora = Utilities.formatDate(new Date(), 'America/Santiago', 'dd-MM-yyyy HH:mm:ss');
+  const salida = doPost({ parameter: {
+    clave, app: 'Santander CL', titulo: 'Santander',
+    texto: 'El ' + ahora + ' se realizó una compra con tu Tarjeta de Débito terminada en 0000 en PRUEBA GASTOS HORMIGA por $1.234.',
+  } });
+  Logger.log('Respuesta: ' + salida.getContent());
+  Logger.log('Hoja usada: ' + SpreadsheetApp.getActiveSpreadsheet().getName() + ' → pestaña "' + CONFIG.HOJA + '"');
+  Logger.log('Clave (primeros 4 caracteres, para compararla con MacroDroid): ' + clave.slice(0, 4) + '…');
+}
+
 /* =================== 2. Recibir notificaciones (MacroDroid) =================== */
 
 function doPost(e) {
@@ -406,4 +423,4 @@ function monto_(s) { return parseInt(String(s).replace(/\D/g, ''), 10) || 0; }
 function fecha_(d, m, y) { return y + '-' + m + '-' + d; }
 
 /* Exportar para pruebas en Node (no afecta a Google Apps Script). */
-if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio, doGet, doPost, configurar };
+if (typeof module !== 'undefined') module.exports = { parsearMovimiento, detectarBanco, limpiarComercio, doGet, doPost, configurar, probar };

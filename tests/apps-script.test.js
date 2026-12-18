@@ -59,4 +59,10 @@ assert.deepStrictEqual(c[idMov].datos, { cat: 'gusto', tipo: 'gasto', nota: 'Tor
 assert.strictEqual(c.__reglas__.datos.reglas[0].texto, 'miterruno');
 assert.strictEqual(hojas.Clasificaciones.filas.length, 3);
 console.log('✔ Clasificaciones: guardar, gana el más reciente, sin duplicar filas');
+// Función de prueba desde el editor
+const antes = hojas.Movimientos.filas.length;
+gs.probar();
+assert.strictEqual(hojas.Movimientos.filas.length, antes + 1);
+assert.match(hojas.Movimientos.filas.at(-1).join(' '), /PRUEBA GASTOS HORMIGA/);
+console.log('✔ Función probar() agrega una compra de prueba');
 console.log('\nTodo correcto');
