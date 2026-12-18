@@ -318,7 +318,7 @@ function aplicarClasificacionesRemotas(lista) {
     g.mod = act; porSubir.delete(r.id); cambios++;
   }
   // Lo que siga pendiente puede quedar resuelto con reglas que llegaron del otro dispositivo.
-  gastos.filter(g => esPendiente(g) && g.origen === 'banco').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
+  gastos.filter(g => esPendiente(g) && g.origen === 'banco' && g.tipoMov !== 'transferencia_entrada').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
   guardarPorSubir();
   return cambios;
 }
@@ -490,6 +490,7 @@ function renderPendientes() {
   $('#badge').classList.toggle('hidden', !l.length); $('#badge').textContent = l.length;
   $('#listaPendientes').innerHTML = l.map(g => {
     const esTransf = /transferencia/.test(g.tipoMov || '');
+    const esEntrada = g.tipoMov === 'transferencia_entrada';
     const sinDestino = /no indica a qui[eé]n/i.test(g.desc);
     const generico = sinDestino || /^(mercado ?libre|mercado ?pago)/i.test(g.desc);
     const sugerida = generico ? '' : (g.destinoNombre || g.desc).toLowerCase();
@@ -500,13 +501,15 @@ function renderPendientes() {
           : generico ? `<div class="nota">Compra en ${esc(g.desc.split(' ')[0])}: el banco no dice qué compraste.</div>` : ''}
         ${g.reconocido === false ? `<div class="nota">Mensaje no reconocido: "${esc(String(g.texto || '').slice(0, 140))}"</div>` : ''}
       </div><span class="amt">${fmt(g.monto)}</span></div>
-      <input class="nota-input" placeholder="${sinDestino ? '📝 ¿Para qué fue? Ej. Movistar, arriendo…' : generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
+      ${esEntrada ? `<div class="nota">Dinero que ENTRÓ a tu cuenta. ¿Te lo mandó otra persona o lo pasaste tú desde otra cuenta tuya?</div>` : ''}
+      <input class="nota-input" placeholder="${esEntrada ? '📝 Nota (opcional). Ej. sueldo, devolución…' : sinDestino ? '📝 ¿Para qué fue? Ej. Movistar, arriendo…' : generico ? '📝 ¿Qué compraste? Ej. audífonos, cargador…' : '📝 Nota (opcional)'}" value="${esc(g.nota || '')}">
       <div class="ops">
-        ${Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
+        ${esEntrada ? '<button data-clasificar="ingreso">💰 Es un ingreso</button>'
+          : Object.entries(CATS).map(([k, c]) => `<button data-clasificar="${k}" style="--c:${c.color}">${c.emoji} ${c.nombre}</button>`).join('')}
         ${esTransf ? '<button data-clasificar="interno">↔️ Entre mis cuentas</button>' : ''}
-        <button data-clasificar="ignorado">🚫 No es gasto</button>
+        <button data-clasificar="ignorado">🚫 ${esEntrada ? 'No contar' : 'No es gasto'}</button>
       </div>
-      ${generico ? `<div class="ayuda">Cada ${sinDestino ? 'transferencia' : 'compra'} aquí es distinta, así que no se crea regla: siempre te preguntará.</div>`
+      ${esEntrada ? '' : generico ? `<div class="ayuda">Cada ${sinDestino ? 'transferencia' : 'compra'} aquí es distinta, así que no se crea regla: siempre te preguntará.</div>`
         : `<label class="recordar"><input type="checkbox" ${sugerida ? 'checked' : ''}> Regla: clasificar igual cuando el banco diga
         <input type="text" value="${esc(sugerida)}"></label>`}
     </div>`;
@@ -525,7 +528,7 @@ $('#listaPendientes').addEventListener('click', e => {
     g.cat = opcion; g.tipo = 'gasto';
     if (recordar && texto) {
       reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat: opcion }); tocarReglas();
-      gastos.filter(x => esPendiente(x) && x.desc.toLowerCase().includes(texto)).forEach(x => { x.cat = opcion; x.porRegla = true; tocar(x); });
+      gastos.filter(x => esPendiente(x) && x.tipoMov !== 'transferencia_entrada' && x.desc.toLowerCase().includes(texto)).forEach(x => { x.cat = opcion; x.porRegla = true; tocar(x); });
     }
   } else {
     g.tipo = opcion; g.cat = null; g.tipoManual = true;
@@ -565,7 +568,8 @@ document.addEventListener('click', e => {
   }
   if (rid) {
     const g = gastos.find(x => x.id === rid);
-    if (g) { g.cat = null; g.tipo = g.tipoMov === 'transferencia_entrada' ? 'ingreso' : 'gasto'; g.tipoManual = g.tipo !== 'gasto'; delete g.porRegla; tocar(g); save('gastos', gastos); renderTodo(); }
+    // Vuelve a "Por clasificar". tipoManual evita que la detección automática lo cambie mientras tanto.
+    if (g) { g.cat = null; g.tipo = 'gasto'; g.tipoManual = true; delete g.porRegla; delete g.borrado; tocar(g); save('gastos', gastos); renderTodo(); }
   }
 });
 
@@ -674,7 +678,7 @@ $('#agregarRegla').onclick = () => {
   const texto = $('#nuevaReglaTexto').value.trim().toLowerCase(); if (!texto) return;
   const cat = $('#nuevaReglaCat').value;
   reglas = reglas.filter(r => r.texto !== texto); reglas.push({ texto, cat }); tocarReglas();
-  gastos.filter(g => esPendiente(g) && g.desc.toLowerCase().includes(texto)).forEach(g => { g.cat = cat; g.porRegla = true; tocar(g); });
+  gastos.filter(g => esPendiente(g) && g.tipoMov !== 'transferencia_entrada' && g.desc.toLowerCase().includes(texto)).forEach(g => { g.cat = cat; g.porRegla = true; tocar(g); });
   $('#nuevaReglaTexto').value = ''; guardarTodo(); renderTodo();
 };
 $('#listaReglas').addEventListener('click', e => {
@@ -731,7 +735,7 @@ $('#importFile').onchange = async e => {
       tocarPreferencias();
     }
     // Lo que sigue pendiente puede quedar resuelto por las reglas recién restauradas.
-    gastos.filter(g => esPendiente(g) && g.origen === 'banco').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
+    gastos.filter(g => esPendiente(g) && g.origen === 'banco' && g.tipoMov !== 'transferencia_entrada').forEach(g => { const r = reglaPara(g.desc); if (r) { g.cat = r.cat; g.porRegla = true; } });
     detectarInternos(); guardarTodo();
     alert(`Respaldo restaurado: ${nuevos} movimiento${nuevos === 1 ? '' : 's'} nuevo${nuevos === 1 ? '' : 's'} y ${actualizados} clasificacion${actualizados === 1 ? '' : 'es'} actualizada${actualizados === 1 ? '' : 's'}.`);
     location.reload();
